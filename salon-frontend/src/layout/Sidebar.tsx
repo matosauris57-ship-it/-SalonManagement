@@ -1,0 +1,226 @@
+import { Link, useLocation } from "react-router-dom";
+import { clearAuth, getUserEmail, getUserRole } from "../auth/authUtils";
+
+function Icon({ d, size = 18 }: { d: string; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      style={{ flexShrink: 0 }}
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+const I = {
+  scissors: "M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm12 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12",
+  home: "M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10",
+  calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+  users2: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  wrench: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
+  dollar: "M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
+  chart: "M18 20V10M12 20V4M6 20v-6",
+  shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+  clipboard: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+  logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+  percent: "M19 5L5 19M9 6.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zm11 11a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
+  wallet: "M21 12V7H5a2 2 0 0 1 0-4h14v4M3 5v14a2 2 0 0 0 2 2h16v-5M3 5a2 2 0 0 0-2 2v3h20M23 12h-4a2 2 0 0 0 0 4h4v-4z",
+  box: "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12",
+};
+
+function NavItem({
+  to,
+  icon,
+  label,
+  active,
+  onNavigate,
+}: {
+  to: string;
+  icon: string;
+  label: string;
+  active: boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <Link
+      to={to}
+      aria-current={active ? "page" : undefined}
+      onClick={onNavigate}
+      className="flex items-center gap-2.5 px-2.5 py-2 rounded-[15px] text-[14px] transition-colors"
+      style={{
+        opacity: active ? 1 : 0.88,
+        fontWeight: active ? 600 : 400,
+        color: active ? "var(--accent-ink)" : "var(--text)",
+        background: active ? "var(--accent-soft)" : "transparent",
+      }}
+      onMouseEnter={e => {
+        if (!active) e.currentTarget.style.background = "var(--surface-2)";
+      }}
+      onMouseLeave={e => {
+        if (!active) e.currentTarget.style.background = "transparent";
+      }}
+    >
+      <Icon d={icon} size={17} />
+      <span>{label}</span>
+    </Link>
+  );
+}
+
+function SectionLabel({ label }: { label: string }) {
+  return (
+    <div
+      className="text-[11px] tracking-[0.06em] uppercase px-2.5 pt-2.5 pb-1"
+      style={{ opacity: 0.6, color: "var(--muted)" }}
+    >
+      {label}
+    </div>
+  );
+}
+
+export default function Sidebar({
+  mobileOpen = false,
+  onNavigate,
+}: {
+  mobileOpen?: boolean;
+  onNavigate?: () => void;
+}) {
+  const role = getUserRole();
+  const email = getUserEmail();
+  const location = useLocation();
+
+  const active = (path: string) =>
+    location.pathname === path || location.pathname.startsWith(path + "/");
+
+  const initials = email ? email.substring(0, 2).toUpperCase() : "??";
+  const displayName = email
+    ? email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (l: string) => l.toUpperCase())
+    : "User";
+
+  const logout = () => {
+    clearAuth();
+    window.location.replace("/login");
+  };
+
+  const nav = (to: string, icon: string, label: string, path: string) => (
+    <NavItem to={to} icon={icon} label={label} active={active(path)} onNavigate={onNavigate} />
+  );
+
+  return (
+    <aside
+      className={`salon-sidebar${mobileOpen ? " is-open" : ""}`}
+      style={{
+        width: "var(--sbw)",
+        minHeight: "100vh",
+        position: "sticky",
+        top: 0,
+        height: "100vh",
+        overflowY: "auto",
+        background: "var(--surface)",
+        color: "var(--text)",
+        padding: "18px 14px",
+        display: "flex",
+        flexDirection: "column",
+        gap: 18,
+        borderRight: "1px solid var(--line)",
+        flexShrink: 0,
+        zIndex: 40,
+      }}
+    >
+      <div className="flex items-center gap-2.5 px-2 py-1">
+        <div
+          className="w-8 h-8 rounded-[16px] grid place-items-center text-[15px] font-bold shrink-0"
+          style={{ background: "var(--accent)", color: "var(--on-accent)" }}
+        >
+          S
+        </div>
+        <div>
+          <div
+            className="text-[18px] font-bold leading-tight"
+            style={{ fontFamily: "var(--f-head)", color: "var(--ink)" }}
+          >
+            SalonSystem
+          </div>
+          <small className="text-[12px]" style={{ color: "var(--muted)" }}>
+            Salon management
+          </small>
+        </div>
+      </div>
+
+      <nav className="flex flex-col gap-0.5 flex-1 overflow-y-auto" aria-label="Main">
+        <SectionLabel label="Main" />
+        {nav("/dashboard", I.home, "Dashboard", "/dashboard")}
+        {nav("/calendar", I.calendar, "Diary", "/calendar")}
+
+        {(role === "Owner" || role === "Reception") && (
+          <>
+            {nav("/bookings", I.calendar, "Appointments", "/bookings")}
+            {nav("/customers", I.users2, "Clients", "/customers")}
+            {nav("/staff", I.user, "Stylists", "/staff")}
+            {nav("/services", I.wrench, "Services", "/services")}
+            {nav("/inventory", I.box, "Retail", "/inventory")}
+          </>
+        )}
+
+        {role === "Staff" && nav("/bookings", I.calendar, "My bookings", "/bookings")}
+
+        {role === "Owner" && (
+          <>
+            <SectionLabel label="Management" />
+            {nav("/sales", I.dollar, "Sales", "/sales")}
+            {nav("/commissions/settings", I.percent, "Commission settings", "/commissions/settings")}
+            {nav("/commissions/earnings", I.wallet, "Staff earnings", "/commissions/earnings")}
+            {nav("/reports", I.chart, "Reports", "/reports")}
+            <SectionLabel label="Admin" />
+            {nav("/users", I.shield, "Team & roles", "/users")}
+            {nav("/auditlog", I.clipboard, "Activity", "/auditlog")}
+          </>
+        )}
+      </nav>
+
+      <div className="pt-2" style={{ borderTop: "1px solid var(--line)" }}>
+        <div className="flex items-center gap-2.5 px-2.5 py-2 mb-1">
+          <div
+            className="w-9 h-9 rounded-full grid place-items-center text-[13px] font-bold shrink-0"
+            style={{ background: "var(--accent-soft)", color: "var(--accent-ink)" }}
+          >
+            {initials}
+          </div>
+          <div className="min-w-0">
+            <div className="text-[13px] font-semibold truncate" style={{ color: "var(--ink)" }}>
+              {displayName}
+            </div>
+            <div className="text-[12px]" style={{ color: "var(--muted)" }}>
+              {role}
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={logout}
+          className="flex items-center gap-2 w-full px-2.5 py-2 rounded-[15px] text-[13.5px] cursor-pointer border-0 bg-transparent"
+          style={{ color: "var(--muted)" }}
+          onMouseEnter={e => {
+            e.currentTarget.style.background = "var(--bad-bg)";
+            e.currentTarget.style.color = "var(--bad)";
+          }}
+          onMouseLeave={e => {
+            e.currentTarget.style.background = "transparent";
+            e.currentTarget.style.color = "var(--muted)";
+          }}
+        >
+          <Icon d={I.logout} size={15} />
+          Sign out
+        </button>
+      </div>
+    </aside>
+  );
+}
