@@ -7,6 +7,9 @@
 
 import { useEffect, useState, useCallback } from "react";
 import api from "../api/axios";
+import { roleEs, statusEs } from "../i18n/es";
+import RolePermissions from "./RolePermissions";
+import { can } from "../auth/permissions";
 
 // ── Types ──────────────────────────────────────────────────────────
 
@@ -23,8 +26,8 @@ interface SystemUser {
 // ── Helpers ────────────────────────────────────────────────────────
 
 function formatDateTime(iso: string | null): string {
-  if (!iso) return "Never";
-  return new Date(iso).toLocaleString("en-ZA", {
+  if (!iso) return "Nunca";
+  return new Date(iso).toLocaleString("es-ES", {
     day: "numeric", month: "short", year: "numeric",
     hour: "2-digit", minute: "2-digit",
   });
@@ -89,14 +92,14 @@ export default function Users() {
       setCredModalOpen(true);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { error?: string } } };
-      setCreateError(e?.response?.data?.error ?? "Failed to create user");
+      setCreateError(e?.response?.data?.error ?? "No se pudo crear la cuenta");
     }
   };
 
   // ── Reset password ───────────────────────────────────────────────
 
   const handleResetPassword = async (user: SystemUser) => {
-    if (!confirm(`Reset password for ${user.email}? A new password will be generated.`)) return;
+    if (!confirm(`¿Restablecer la contraseña de ${user.email}? Se generará una nueva.`)) return;
 
     try {
       const res = await api.post<{ generatedPassword: string }>(
@@ -110,7 +113,7 @@ export default function Users() {
       setCredModalOpen(true);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { error?: string } } };
-      alert(e?.response?.data?.error ?? "Password reset failed");
+      alert(e?.response?.data?.error ?? "No se pudo restablecer la contraseña");
     }
   };
 
@@ -118,16 +121,16 @@ export default function Users() {
 
   const handleToggleStatus = async (user: SystemUser) => {
     const newStatus = user.status === "Active" ? "Inactive" : "Active";
-    const verb      = newStatus === "Inactive" ? "deactivate" : "reactivate";
+    const verb      = newStatus === "Inactive" ? "desactivar" : "reactivar";
 
-    if (!confirm(`Are you sure you want to ${verb} ${user.email}?`)) return;
+    if (!confirm(`¿Seguro que quieres ${verb} a ${user.email}?`)) return;
 
     try {
       await api.patch(`/users/${user.id}/status`, { status: newStatus });
       fetchUsers();
     } catch (err: unknown) {
       const e = err as { response?: { data?: { error?: string } } };
-      alert(e?.response?.data?.error ?? "Status update failed");
+      alert(e?.response?.data?.error ?? "No se pudo cambiar el estado");
     }
   };
 
@@ -135,7 +138,7 @@ export default function Users() {
 
   const handleDelete = async (user: SystemUser) => {
     if (!confirm(
-      `Permanently delete ${user.email}?\n\nThis cannot be undone. Their booking history will be kept.`
+      `¿Eliminar para siempre a ${user.email}?\n\nNo se puede deshacer. Se conserva el historial de citas.`
     )) return;
 
     try {
@@ -143,14 +146,14 @@ export default function Users() {
       fetchUsers();
     } catch (err: unknown) {
       const e = err as { response?: { data?: { error?: string } } };
-      alert(e?.response?.data?.error ?? "Delete failed");
+      alert(e?.response?.data?.error ?? "No se pudo eliminar");
     }
   };
 
   // ── Copy credentials to clipboard ───────────────────────────────
 
   const copyCredentials = () => {
-    const text = `Email: ${credEmail}\nPassword: ${credPassword}`;
+    const text = `Email: ${credEmail}\nContraseña: ${credPassword}`;
     navigator.clipboard.writeText(text).then(() => {
       setCredCopied(true);
       setTimeout(() => setCredCopied(false), 2500);
@@ -159,7 +162,7 @@ export default function Users() {
 
   // ── Render ───────────────────────────────────────────────────────
 
-  if (loading) return <div className="p-6 text-gray-500">Loading users…</div>;
+  if (loading) return <div className="p-6 text-gray-500">Cargando cuentas…</div>;
 
   return (
     <div className="p-6 space-y-6">
@@ -167,11 +170,12 @@ export default function Users() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">User Accounts</h1>
+          <h1 className="text-2xl font-bold">Permisos y roles</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Manage who can log in to this system.
+            Primero eliges qué puede hacer cada rol. Después, cada cuenta hereda el rol que le asignes.
           </p>
         </div>
+        {can("cuentas.crear") && (
         <button
           onClick={() => {
             setCreateForm({ email: "", role: "Reception" });
@@ -180,21 +184,25 @@ export default function Users() {
           }}
           className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 text-sm"
         >
-          Create Account
+          Crear cuenta
         </button>
+        )}
       </div>
 
-      {/* Users table */}
+      <RolePermissions />
+
+      <h2 className="text-lg font-bold">Cuentas</h2>
+
       <div className="bg-white rounded shadow overflow-hidden">
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-gray-100 border-b text-left">
               <th className="py-3 px-4">Email</th>
-              <th className="py-3 px-4">Role</th>
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4">Last Login</th>
-              <th className="py-3 px-4">Created</th>
-              <th className="py-3 px-4">Actions</th>
+              <th className="py-3 px-4">Rol</th>
+              <th className="py-3 px-4">Estado</th>
+              <th className="py-3 px-4">Último acceso</th>
+              <th className="py-3 px-4">Creada</th>
+              <th className="py-3 px-4">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -208,7 +216,7 @@ export default function Users() {
                     <span className="font-medium">{user.email}</span>
                     {user.mustChangePassword && (
                       <span className="ml-2 text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">
-                        Must change password
+                        Debe cambiar la contraseña
                       </span>
                     )}
                   </div>
@@ -218,7 +226,7 @@ export default function Users() {
                   <span className={`text-xs px-2 py-1 rounded-full font-medium ${
                     ROLE_CLASS[user.role] ?? "bg-gray-100 text-gray-600"
                   }`}>
-                    {user.role}
+                    {roleEs(user.role)}
                   </span>
                 </td>
 
@@ -228,7 +236,7 @@ export default function Users() {
                       ? "bg-green-100 text-green-700"
                       : "bg-red-100 text-red-600"
                   }`}>
-                    {user.status}
+                    {statusEs(user.status)}
                   </span>
                 </td>
 
@@ -241,15 +249,19 @@ export default function Users() {
                 </td>
 
                 <td className="py-3 px-4">
+                  {can("cuentas.editar") || can("cuentas.estado") || can("cuentas.eliminar") ? (
                   <div className="flex gap-1 flex-wrap">
+                    {can("cuentas.editar") && (
                     <button
                       onClick={() => handleResetPassword(user)}
                       className="bg-blue-500 text-white px-2 py-1 rounded text-xs hover:bg-blue-600"
-                      title="Generate a new password"
+                      title="Generar una contraseña nueva"
                     >
-                      Reset Password
+                      Restablecer
                     </button>
+                    )}
 
+                    {can("cuentas.estado") && (
                     <button
                       onClick={() => handleToggleStatus(user)}
                       className={`px-2 py-1 rounded text-xs text-white ${
@@ -258,16 +270,22 @@ export default function Users() {
                           : "bg-green-600 hover:bg-green-700"
                       }`}
                     >
-                      {user.status === "Active" ? "Deactivate" : "Reactivate"}
+                      {user.status === "Active" ? "Desactivar" : "Reactivar"}
                     </button>
+                    )}
 
+                    {can("cuentas.eliminar") && (
                     <button
                       onClick={() => handleDelete(user)}
                       className="bg-red-500 text-white px-2 py-1 rounded text-xs hover:bg-red-600"
                     >
-                      Delete
+                      Eliminar
                     </button>
+                    )}
                   </div>
+                  ) : (
+                    <span className="text-gray-400 text-xs">Sin acciones</span>
+                  )}
                 </td>
               </tr>
             ))}
@@ -275,7 +293,7 @@ export default function Users() {
             {users.length === 0 && (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-gray-400">
-                  No user accounts yet. Click "Create Account" to add one.
+                  Aún no hay cuentas. Pulsa «Crear cuenta» para añadir una.
                 </td>
               </tr>
             )}
@@ -287,9 +305,9 @@ export default function Users() {
       {createOpen && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-[420px] shadow-xl">
-            <h2 className="text-xl font-bold mb-1">Create User Account</h2>
+            <h2 className="text-xl font-bold mb-1">Crear cuenta</h2>
             <p className="text-sm text-gray-500 mb-4">
-              A secure password will be generated automatically. You'll see it once to share with the new user.
+              Se genera una contraseña segura. Solo la verás una vez, para dársela a la persona.
             </p>
 
             {createError && (
@@ -300,7 +318,7 @@ export default function Users() {
 
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Email Address *</label>
+                <label className="block text-sm font-medium mb-1">Email *</label>
                 <input
                   type="email"
                   className="w-full border p-2 rounded text-sm"
@@ -312,7 +330,7 @@ export default function Users() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-2">System Role *</label>
+                <label className="block text-sm font-medium mb-2">Rol *</label>
                 <div className="grid grid-cols-3 gap-2">
                   {["Owner", "Reception", "Staff"].map(role => (
                     <button
@@ -325,14 +343,12 @@ export default function Users() {
                           : "border-gray-300 hover:bg-gray-50"
                       }`}
                     >
-                      {role}
+                      {roleEs(role)}
                     </button>
                   ))}
                 </div>
                 <p className="text-xs text-gray-400 mt-2">
-                  <strong>Owner</strong> — full access.{" "}
-                  <strong>Reception</strong> — bookings + customers.{" "}
-                  <strong>Staff</strong> — own schedule only.
+                  El menú y los botones salen de los permisos de este rol. Los ajustas arriba.
                 </p>
               </div>
 
@@ -342,13 +358,13 @@ export default function Users() {
                   onClick={() => setCreateOpen(false)}
                   className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-sm"
                 >
-                  Cancel
+                  Cancelar
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded bg-green-600 text-white hover:bg-green-700 text-sm"
                 >
-                  Create Account
+                  Crear cuenta
                 </button>
               </div>
             </form>
@@ -364,14 +380,14 @@ export default function Users() {
             {/* Warning header */}
             <div className="bg-amber-50 border border-amber-300 rounded-lg px-4 py-3 mb-5">
               <p className="text-amber-800 font-semibold text-sm">
-                ⚠ Save these credentials now
+                Guarda estos datos ahora
               </p>
               <p className="text-amber-700 text-xs mt-0.5">
-                This password will not be shown again. Share it with the user directly.
+                Esta contraseña no se volverá a mostrar. Entrégasela a la persona.
               </p>
             </div>
 
-            <h2 className="text-lg font-bold mb-4">New Login Credentials</h2>
+            <h2 className="text-lg font-bold mb-4">Datos de acceso</h2>
 
             {/* Credential display */}
             <div className="bg-gray-50 rounded-lg border p-4 space-y-3 font-mono text-sm mb-5">
@@ -380,7 +396,7 @@ export default function Users() {
                 <span className="font-semibold text-gray-800">{credEmail}</span>
               </div>
               <div className="border-t pt-3">
-                <span className="text-gray-400 text-xs block mb-0.5">Temporary Password</span>
+                <span className="text-gray-400 text-xs block mb-0.5">Contraseña temporal</span>
                 <span className="font-bold text-lg tracking-wider text-gray-900">
                   {credPassword}
                 </span>
@@ -388,7 +404,7 @@ export default function Users() {
             </div>
 
             <p className="text-xs text-gray-500 mb-4">
-              The user will be prompted to change their password when they first log in.
+              La persona deberá cambiar la contraseña al entrar por primera vez.
             </p>
 
             <div className="flex gap-2">
@@ -400,13 +416,13 @@ export default function Users() {
                     : "bg-gray-800 text-white hover:bg-gray-700"
                 }`}
               >
-                {credCopied ? "✓ Copied!" : "Copy to Clipboard"}
+                {credCopied ? "✓ Copiado" : "Copiar"}
               </button>
               <button
                 onClick={() => setCredModalOpen(false)}
                 className="flex-1 py-2 rounded text-sm font-medium bg-gray-200 hover:bg-gray-300"
               >
-                Done
+                Listo
               </button>
             </div>
           </div>

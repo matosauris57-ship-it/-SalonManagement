@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Moq;
+using Salon.Application.Auth;
 using Salon.Application.Security;
 using Salon.Application.UseCases.Auth;
 using Salon.Domain.Entities;
@@ -15,6 +16,7 @@ public class LoginHandlerTests_FailureCases
     private readonly Mock<IUserRepository> _userRepo = new();
     private readonly Mock<IPasswordHasher> _hasher = new();
     private readonly Mock<ITokenService> _tokenService = new();
+    private readonly Mock<IRolePermissionStore> _permissions = new();
     private readonly LoginHandler _handler;
 
     public LoginHandlerTests_FailureCases()
@@ -26,10 +28,13 @@ public class LoginHandlerTests_FailureCases
                 DateTime.UtcNow.AddHours(1), DateTime.UtcNow.AddDays(7),
                 u.Id, u.Email, u.Role, u.MustChangePassword));
 
+        _permissions.Setup(p => p.Get(It.IsAny<string>())).Returns(Array.Empty<string>());
+
         _handler = new LoginHandler(
             _userRepo.Object,
             _hasher.Object,
-            _tokenService.Object);
+            _tokenService.Object,
+            _permissions.Object);
     }
 
     [Fact]

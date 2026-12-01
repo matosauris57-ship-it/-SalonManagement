@@ -134,7 +134,8 @@ html[data-theme="dark"] {
     gap: 6px;
   }
 
-  .salon-field label {
+  .salon-field label,
+  .salon-field > span {
     font-weight: 600;
     font-size: 13px;
     color: var(--ink);

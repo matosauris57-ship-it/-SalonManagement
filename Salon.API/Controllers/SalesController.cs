@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Salon.API.Authorization;
 using Salon.Application.Auth;
 using Salon.Application.UseCases.Sales;
 
@@ -59,7 +60,7 @@ public class SalesController : ControllerBase
     /// <response code="403">Caller does not have Owner or Reception role.</response>
     /// <response code="404">Booking ID does not exist.</response>
     [HttpPost]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("ventas.crear")]
     public async Task<IActionResult> Create([FromBody] CreateSaleCommand command)
     {
         var sale = await _createHandler.Handle(command);
@@ -80,7 +81,7 @@ public class SalesController : ControllerBase
     /// <response code="403">Caller does not have Owner role.</response>
     /// <response code="404">Sale ID does not exist.</response>
     [HttpPost("{id:int}/refund")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("ventas.estado")]
     public async Task<IActionResult> Refund(int id, [FromBody] RefundSaleCommand command)
     {
         command.SaleId = id;
@@ -101,7 +102,7 @@ public class SalesController : ControllerBase
     /// <response code="403">Caller does not have Owner role.</response>
     /// <response code="404">Sale ID does not exist.</response>
     [HttpPost("{id:int}/void")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("ventas.estado")]
     public async Task<IActionResult> Void(int id, [FromBody] VoidSaleCommand command)
     {
         command.SaleId = id;
@@ -121,7 +122,7 @@ public class SalesController : ControllerBase
     /// <param name="skip">Records to skip. Defaults to 0.</param>
     /// <param name="take">Max records to return. Defaults to 50.</param>
     [HttpGet]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("ventas.ver")]
     public async Task<IActionResult> GetAll(
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
@@ -138,7 +139,7 @@ public class SalesController : ControllerBase
     /// </summary>
     /// <response code="404">Sale ID does not exist.</response>
     [HttpGet("{id:int}")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("ventas.ver")]
     public async Task<IActionResult> GetById(int id)
     {
         var sale = await _getByIdHandler.Handle(id);
@@ -154,7 +155,7 @@ public class SalesController : ControllerBase
     /// </summary>
     /// <param name="bookingId">Primary key of the booking.</param>
     [HttpGet("booking/{bookingId:int}")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("ventas.ver")]
     public async Task<IActionResult> GetByBooking(int bookingId)
     {
         var sales = await _getByBookingHandler.Handle(bookingId);

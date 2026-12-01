@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
-import { getUserRole } from "../auth/authUtils";
+import { can } from "../auth/permissions";
+import { statusEs } from "../i18n/es";
 
 // ── Types ──────────────────────────────────────────────────────────
 interface Booking {
@@ -99,9 +100,9 @@ function monthGrid(year: number, month: number) {
   return days;
 }
 
-const MONTH_NAMES = ["January","February","March","April","May","June",
-                     "July","August","September","October","November","December"];
-const DAY_NAMES_SHORT = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const MONTH_NAMES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio",
+                     "Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const DAY_NAMES_SHORT = ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
 
 // ── Booking Popup ──────────────────────────────────────────────────
 function BookingPopup({
@@ -117,12 +118,11 @@ function BookingPopup({
   onComplete:(id: number) => void;
   onCancel:  (id: number) => void;
 }) {
-  const role        = getUserRole();
+  const canAct      = can("agenda.estado");
   const customer    = customers.find(c => c.id === booking.customerId);
   const staff       = staffList.find(s => s.id === booking.staffId);
   const service     = services.find(s => s.id === booking.serviceId);
   const colors      = STATUS_COLORS[booking.status] ?? STATUS_COLORS.Pending;
-  const canAct      = role === "Owner" || role === "Reception";
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={onClose}>
@@ -134,7 +134,7 @@ function BookingPopup({
         <div className={`${colors.bg} px-5 py-4 flex items-center justify-between`}>
           <div className="flex items-center gap-2">
             <div className={`w-2.5 h-2.5 rounded-full ${colors.dot}`} />
-            <span className={`text-sm font-bold ${colors.text}`}>{booking.status}</span>
+            <span className={`text-sm font-bold ${colors.text}`}>{statusEs(booking.status)}</span>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
         </div>
@@ -142,38 +142,38 @@ function BookingPopup({
         {/* Body */}
         <div className="px-5 py-4 space-y-3">
           <div>
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Customer</p>
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Cliente</p>
             <p className="text-sm font-semibold text-gray-900">{customer?.fullName ?? `#${booking.customerId}`}</p>
             {customer?.phone && <p className="text-xs text-gray-500">{customer.phone}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Service</p>
+              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Servicio</p>
               <p className="text-sm text-gray-800">{service?.name ?? `#${booking.serviceId}`}</p>
             </div>
             <div>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Staff</p>
+              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Profesional</p>
               <p className="text-sm text-gray-800">{staff?.fullName ?? `#${booking.staffId}`}</p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Time</p>
+              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Hora</p>
               <p className="text-sm text-gray-800">
                 {formatTime(booking.startTime)} – {formatTime(booking.endTime)}
               </p>
             </div>
             <div>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Price</p>
+              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Precio</p>
               <p className="text-sm font-semibold text-gray-900">R {booking.totalPrice.toFixed(2)}</p>
             </div>
           </div>
 
           {booking.notes && (
             <div>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Notes</p>
+              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Notas</p>
               <p className="text-sm text-gray-600 bg-gray-50 rounded px-2 py-1">{booking.notes}</p>
             </div>
           )}
@@ -187,7 +187,7 @@ function BookingPopup({
                 onClick={() => { onConfirm(booking.id); onClose(); }}
                 className="flex-1 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm font-semibold rounded-lg transition-colors"
               >
-                Confirm
+                Confirmar
               </button>
             )}
             {booking.status === "Confirmed" && (
@@ -195,7 +195,7 @@ function BookingPopup({
                 onClick={() => { onComplete(booking.id); onClose(); }}
                 className="flex-1 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold rounded-lg transition-colors"
               >
-                Complete
+                Completar
               </button>
             )}
             {(booking.status === "Pending" || booking.status === "Confirmed") && (
@@ -203,7 +203,7 @@ function BookingPopup({
                 onClick={() => { onCancel(booking.id); onClose(); }}
                 className="flex-1 py-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold rounded-lg transition-colors"
               >
-                Cancel
+                Cancelar
               </button>
             )}
           </div>
@@ -389,11 +389,11 @@ function WeekView({
                       onClick={() => onSelectBooking(b)}
                     >
                       <p className="text-[11px] font-bold truncate leading-tight">
-                        {service?.name ?? "Service"}
+                        {service?.name ?? "Servicio"}
                       </p>
                       {heightPx > 30 && (
                         <p className="text-[10px] opacity-85 truncate">
-                          {customer?.fullName ?? "Customer"}
+                          {customer?.fullName ?? "Cliente"}
                         </p>
                       )}
                       {heightPx > 46 && (
@@ -415,7 +415,7 @@ function WeekView({
 
 // ── Main Calendar ──────────────────────────────────────────────────
 export default function Calendar() {
-  const role  = getUserRole();
+  const canFilterStaff = can("profesionales.ver");
   const now   = new Date();
   const today = dateKey(now);
 
@@ -428,6 +428,7 @@ export default function Calendar() {
   const [loading,       setLoading]       = useState(true);
   const [selectedStaff, setSelectedStaff] = useState<number | null>(null);
   const [popup,         setPopup]         = useState<Booking | null>(null);
+  const [actionError,   setActionError]   = useState<string | null>(null);
 
   useEffect(() => { fetchData(); }, []);
 
@@ -450,18 +451,22 @@ export default function Calendar() {
   };
 
   // ── Status actions ───────────────────────────────────────────────
-  const handleConfirm = async (id: number) => {
-    await api.post(`/bookings/${id}/confirm`);
-    fetchData();
+  const runStatus = async (action: () => Promise<unknown>) => {
+    setActionError(null);
+    try {
+      await action();
+      fetchData();
+    } catch (err) {
+      const data = (err as { response?: { data?: { error?: string } } }).response?.data;
+      setActionError(data?.error ?? "No se pudo actualizar la cita. Inténtalo de nuevo.");
+    }
   };
-  const handleComplete = async (id: number) => {
-    await api.post(`/bookings/${id}/complete`);
-    fetchData();
-  };
-  const handleCancel = async (id: number) => {
-    if (!confirm("Cancel this booking?")) return;
-    await api.post(`/bookings/${id}/cancel`);
-    fetchData();
+
+  const handleConfirm = (id: number) => runStatus(() => api.post(`/bookings/${id}/confirm`));
+  const handleComplete = (id: number) => runStatus(() => api.post(`/bookings/${id}/complete`));
+  const handleCancel = (id: number) => {
+    if (!confirm("¿Cancelar esta cita?")) return;
+    void runStatus(() => api.post(`/bookings/${id}/cancel`));
   };
 
   // ── Navigation ───────────────────────────────────────────────────
@@ -515,12 +520,17 @@ export default function Calendar() {
   if (loading) return (
     <div className="p-6 flex items-center gap-3 text-gray-500">
       <div className="w-5 h-5 border-2 border-gray-300 border-t-gray-700 rounded-full animate-spin" />
-      Loading calendar…
+      Cargando agenda…
     </div>
   );
 
   return (
     <div className="p-6">
+      {actionError && (
+        <div className="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded">
+          {actionError}
+        </div>
+      )}
 
       {/* ── Toolbar ─────────────────────────────────────────────── */}
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
@@ -531,7 +541,7 @@ export default function Calendar() {
             onClick={goToday}
             className="px-3 py-1.5 text-sm font-semibold border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            Today
+            Hoy
           </button>
           <div className="flex items-center gap-1">
             <button
@@ -548,18 +558,18 @@ export default function Calendar() {
             </button>
           </div>
           <h2 className="text-lg font-bold text-gray-900">{headerLabel}</h2>
-          <span className="text-sm text-gray-400">{periodCount} booking{periodCount !== 1 ? "s" : ""}</span>
+          <span className="text-sm text-gray-400">{periodCount} {periodCount === 1 ? "cita" : "citas"}</span>
         </div>
 
         {/* Right — staff filter + view toggle */}
         <div className="flex items-center gap-3">
-          {(role === "Owner" || role === "Reception") && (
+          {canFilterStaff && (
             <select
               className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm text-gray-700 bg-white focus:outline-none focus:border-teal-400"
               value={selectedStaff ?? ""}
               onChange={e => setSelectedStaff(e.target.value ? Number(e.target.value) : null)}
             >
-              <option value="">All Staff</option>
+              <option value="">Todo el personal</option>
               {staffList.map(s => (
                 <option key={s.id} value={s.id}>{s.fullName}</option>
               ))}
@@ -572,13 +582,13 @@ export default function Calendar() {
               <button
                 key={v}
                 onClick={() => setView(v)}
-                className={`px-3 py-1 rounded-md text-sm font-semibold transition-colors capitalize
+                className={`px-3 py-1 rounded-md text-sm font-semibold transition-colors
                   ${view === v
                     ? "bg-white text-gray-900 shadow-sm"
                     : "text-gray-500 hover:text-gray-700"
                   }`}
               >
-                {v}
+                {v === "month" ? "Mes" : "Semana"}
               </button>
             ))}
           </div>

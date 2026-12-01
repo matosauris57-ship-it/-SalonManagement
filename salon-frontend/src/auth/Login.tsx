@@ -12,6 +12,7 @@ interface LoginResponse {
   expiresAt: string;
   refreshTokenExpiresAt: string;
   mustChangePassword: boolean;
+  permissions?: string[];
 }
 
 export default function Login() {
@@ -43,6 +44,7 @@ export default function Login() {
         expiresAt,
         refreshTokenExpiresAt,
         mustChangePassword,
+        permissions,
       } = res.data;
 
       saveAuth({
@@ -52,6 +54,7 @@ export default function Login() {
         email: userEmail,
         expiresAt,
         refreshTokenExpiresAt,
+        permissions,
       });
 
       // Clear password from memory as soon as possible
@@ -63,7 +66,7 @@ export default function Login() {
       if (!ax.response) {
         setError("No se pudo conectar con la API. Detén y vuelve a iniciar el proyecto (F5).");
       } else {
-        setError(ax.response.data?.error ?? "Invalid email or password.");
+        setError(ax.response.data?.error ?? "Email o contraseña incorrectos.");
       }
     } finally {
       setLoading(false);
@@ -95,13 +98,13 @@ export default function Login() {
               color: "inherit",
             }}
           >
-            A full diary and happy clients.
+            Agenda completa y clientes contentos.
           </h2>
           <p style={{ opacity: 0.85, maxWidth: "36ch" }}>
-            Appointments, clients, stylists and products — secured with real JWT authentication.
+            Citas, clientes, profesionales y productos, con acceso seguro.
           </p>
         </div>
-        <small style={{ opacity: 0.8 }}>Production SPA · Glowbook-inspired UI</small>
+        <small style={{ opacity: 0.8 }}>SalonSystem</small>
       </section>
 
       <section className="auth-form-wrap">
@@ -109,17 +112,17 @@ export default function Login() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h1 className="m-0 text-[26px]" style={{ fontFamily: "var(--f-head)", color: "var(--ink)" }}>
-                Welcome back
+                Bienvenido
               </h1>
               <p className="m-0 mt-1" style={{ color: "var(--muted)" }}>
-                Sign in with your salon account.
+                Entra con tu cuenta del salón.
               </p>
             </div>
             <button
               type="button"
               className="salon-btn"
               onClick={toggleTheme}
-              aria-label="Toggle theme"
+              aria-label="Cambiar tema"
             >
               {theme === "dark" ? "☀" : "☾"}
             </button>
@@ -156,7 +159,7 @@ export default function Login() {
           </div>
 
           <div className="salon-field">
-            <label htmlFor="login-password">Password</label>
+            <label htmlFor="login-password">Contraseña</label>
             <input
               id="login-password"
               type="password"
@@ -165,18 +168,18 @@ export default function Login() {
               value={password}
               onChange={e => setPassword(e.target.value)}
               required
-              placeholder="Your password"
+              placeholder="Tu contraseña"
               disabled={loading}
               minLength={6}
             />
           </div>
 
           <button type="submit" className="salon-btn salon-btn-pri w-full" disabled={loading}>
-            {loading ? "Signing in…" : "Sign in"}
+            {loading ? "Entrando…" : "Entrar"}
           </button>
 
           <p className="text-[12.5px] m-0" style={{ color: "var(--muted)" }}>
-            Access is issued by the Salon API. Demo HTML logins are not used.
+El acceso lo da la cuenta del salón. Las pantallas de demostración no sirven para entrar.
           </p>
         </form>
       </section>

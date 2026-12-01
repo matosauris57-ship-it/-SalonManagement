@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../api/axios";
-import { getUserRole } from "../auth/authUtils";
+import { can } from "../auth/permissions";
+import { statusEs } from "../i18n/es";
 
 interface Booking {
   id: number;
@@ -36,6 +37,24 @@ interface Customer {
   phone: string;
 }
 
+interface SalonDay {
+  day: string;
+  closed: boolean;
+  open: string;
+  close: string;
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const WEEKDAY_ES: Record<string, string> = {
+  Sunday: "domingo",
+  Monday: "lunes",
+  Tuesday: "martes",
+  Wednesday: "miércoles",
+  Thursday: "jueves",
+  Friday: "viernes",
+  Saturday: "sábado",
+};
+
 function todayIsoDate(): string {
   const d = new Date();
   const yyyy = d.getFullYear();
@@ -65,20 +84,24 @@ function extractError(err: unknown): string {
   const data = ax.response?.data;
   if (data?.error) return data.error;
   if (data?.errors) {
-    return Object.values(data.errors).flat().join("; ") || "Validation failed";
+    return Object.values(data.errors).flat().join(" ") || "Revisa los datos de la cita.";
   }
   if (data?.title) return data.title;
-  return "Operation failed";
+  return "No se pudo guardar la cita. Inténtalo de nuevo.";
 }
 
 export default function Bookings() {
-  const role = getUserRole();
-  const canManage = role === "Owner" || role === "Reception";
+  const canCreate = can("citas.crear");
+  const canEdit = can("citas.editar");
+  const canStatus = can("citas.estado");
+  const canDelete = can("citas.eliminar");
+  const canManage = canCreate || canEdit || canStatus || canDelete;
 
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [servicesList, setServicesList] = useState<ServiceItem[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [salonHours, setSalonHours] = useState<SalonDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -121,6 +144,9 @@ export default function Bookings() {
       setStaffList(Array.isArray(resS.data) ? resS.data : []);
       setServicesList(Array.isArray(resSv.data) ? resSv.data : []);
       setCustomers(Array.isArray(resC.data) ? resC.data : []);
+      api.get<SalonDay[]>("/salon-hours")
+        .then(res => setSalonHours(Array.isArray(res.data) ? res.data : []))
+        .catch(() => setSalonHours([]));
     } catch (err) {
       setLoadError(extractError(err));
     } finally {
@@ -165,7 +191,7 @@ export default function Bookings() {
     setError(null);
 
     if (!form.customerId || !form.staffId || !form.serviceId || !form.bookingDate || !form.startTime) {
-      setError("Please fill in all required fields.");
+      setError("Completa cliente, profesional, servicio, fecha y hora.");
       return;
     }
 
@@ -182,10 +208,10 @@ export default function Bookings() {
     try {
       if (editingId) {
         await api.put(`/bookings/${editingId}`, payload);
-        toast.success("Booking updated");
+        toast.success("Cita actualizada");
       } else {
         await api.post("/bookings", payload);
-        toast.success("Booking created");
+        toast.success("Cita creada");
       }
       setModalOpen(false);
       await fetchAll();
@@ -207,21 +233,21 @@ export default function Bookings() {
   };
 
   const handleConfirm = (id: number) =>
-    runAction("Booking confirmed", () => api.post(`/bookings/${id}/confirm`));
+    runAction("Cita confirmada", () => api.post(`/bookings/${id}/confirm`));
 
   const handleComplete = (id: number) => {
-    if (!confirm("Mark this booking as completed?")) return;
-    void runAction("Booking completed", () => api.post(`/bookings/${id}/complete`));
+    if (!confirm("¿Marcar esta cita como completada?")) return;
+    void runAction("Cita completada", () => api.post(`/bookings/${id}/complete`));
   };
 
   const handleCancel = (id: number) => {
-    if (!confirm("Cancel this booking?")) return;
-    void runAction("Booking cancelled", () => api.post(`/bookings/${id}/cancel`));
+    if (!confirm("¿Cancelar esta cita?")) return;
+    void runAction("Cita cancelada", () => api.post(`/bookings/${id}/cancel`));
   };
 
   const handleDelete = (id: number) => {
-    if (!confirm("Delete this booking? This cannot be undone.")) return;
-    void runAction("Booking deleted", () => api.delete(`/bookings/${id}`));
+    if (!confirm("¿Eliminar esta cita? No se puede deshacer.")) return;
+    void runAction("Cita eliminada", () => api.delete(`/bookings/${id}`));
   };
 
   const statusBadge = (status: string) => {
@@ -235,31 +261,31 @@ export default function Bookings() {
   };
 
   const customerName = (id: number) =>
-    customers.find(c => c.id === id)?.fullName ?? `Customer #${id}`;
+    customers.find(c => c.id === id)?.fullName ?? `Cliente #${id}`;
   const staffName = (id: number) =>
-    staffList.find(s => s.id === id)?.fullName ?? `Staff #${id}`;
+    staffList.find(s => s.id === id)?.fullName ?? `Profesional #${id}`;
   const serviceName = (id: number) =>
-    servicesList.find(s => s.id === id)?.name ?? `Service #${id}`;
+    servicesList.find(s => s.id === id)?.name ?? `Servicio #${id}`;
 
   if (loading) {
-    return <div className="p-6 text-gray-500">Loading bookings…</div>;
+    return <div className="p-6 text-gray-500">Cargando citas…</div>;
   }
 
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-6 gap-3 flex-wrap">
         <h1 className="text-2xl font-bold" style={{ fontFamily: "var(--f-head)", color: "var(--ink)" }}>
-          {role === "Staff" ? "My Bookings" : "Bookings"}
+          {canManage ? "Citas" : "Mis citas"}
         </h1>
-        {canManage && (
+        {canCreate && (
           <button
             type="button"
             onClick={openAdd}
             disabled={prerequisitesMissing}
             className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
-            title={prerequisitesMissing ? "Add a client, stylist and service first" : undefined}
+            title={prerequisitesMissing ? "Primero añade un cliente, un profesional y un servicio" : undefined}
           >
-            New Booking
+            Nueva cita
           </button>
         )}
       </div>
@@ -268,36 +294,36 @@ export default function Bookings() {
         <div className="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded">
           {loadError}{" "}
           <button type="button" className="underline" onClick={() => void fetchAll()}>
-            Retry
+            Reintentar
           </button>
         </div>
       )}
 
-      {canManage && prerequisitesMissing && (
+      {canCreate && prerequisitesMissing && (
         <div
           className="mb-4 rounded-xl border px-4 py-3 text-sm"
           style={{ borderColor: "var(--line)", background: "var(--surface-2)", color: "var(--text)" }}
         >
           <p className="font-semibold mb-2" style={{ color: "var(--ink)" }}>
-            Before creating a booking, add:
+            Antes de crear una cita, añade:
           </p>
           <ul className="list-disc pl-5 space-y-1">
             {customers.length === 0 && (
               <li>
-                At least one <Link className="underline" style={{ color: "var(--accent)" }} to="/customers">client</Link>
+                Al menos un <Link className="underline" style={{ color: "var(--accent)" }} to="/customers">cliente</Link>
               </li>
             )}
             {activeStaff.length === 0 && (
               <li>
-                At least one active <Link className="underline" style={{ color: "var(--accent)" }} to="/staff">stylist</Link>
-                {" "}(working hours are set automatically Mon–Sat 09:00–18:00)
+                Al menos un <Link className="underline" style={{ color: "var(--accent)" }} to="/staff">profesional</Link> activo
+                {" "}(el horario se pone solo de lun. a sáb., 09:00–18:00)
               </li>
             )}
             {activeServices.length === 0 && (
               <li>
-                At least one active{" "}
-                <Link className="underline" style={{ color: "var(--accent)" }} to="/services">service</Link>
-                {role === "Reception" ? " (Owner must create services)" : ""}
+                Al menos un{" "}
+                <Link className="underline" style={{ color: "var(--accent)" }} to="/services">servicio</Link> activo
+                {!can("servicios.crear") ? " (hace falta permiso para crear servicios)" : ""}
               </li>
             )}
           </ul>
@@ -308,14 +334,14 @@ export default function Bookings() {
         <table className="w-full">
           <thead>
             <tr className="bg-gray-100 border-b text-left text-sm">
-              <th className="py-3 px-4">Customer</th>
-              <th className="py-3 px-4">Staff</th>
-              <th className="py-3 px-4">Service</th>
-              <th className="py-3 px-4">Date</th>
-              <th className="py-3 px-4">Time</th>
-              <th className="py-3 px-4">Price</th>
-              <th className="py-3 px-4">Status</th>
-              {canManage && <th className="py-3 px-4">Actions</th>}
+              <th className="py-3 px-4">Cliente</th>
+              <th className="py-3 px-4">Profesional</th>
+              <th className="py-3 px-4">Servicio</th>
+              <th className="py-3 px-4">Fecha</th>
+              <th className="py-3 px-4">Hora</th>
+              <th className="py-3 px-4">Precio</th>
+              <th className="py-3 px-4">Estado</th>
+              {canManage && <th className="py-3 px-4">Acciones</th>}
             </tr>
           </thead>
           <tbody>
@@ -325,7 +351,7 @@ export default function Bookings() {
                 <td className="py-3 px-4">{staffName(b.staffId)}</td>
                 <td className="py-3 px-4">{serviceName(b.serviceId)}</td>
                 <td className="py-3 px-4">
-                  {new Date(b.bookingDate).toLocaleDateString("en-ZA")}
+                  {new Date(b.bookingDate).toLocaleDateString("es-ES")}
                 </td>
                 <td className="py-3 px-4">
                   {toHhMm(b.startTime)} – {toHhMm(b.endTime)}
@@ -333,55 +359,59 @@ export default function Bookings() {
                 <td className="py-3 px-4">R {Number(b.totalPrice).toFixed(2)}</td>
                 <td className="py-3 px-4">
                   <span className={`text-xs px-2 py-1 rounded-full font-medium ${statusBadge(b.status)}`}>
-                    {b.status}
+                    {statusEs(b.status)}
                   </span>
                 </td>
                 {canManage && (
                   <td className="py-3 px-4">
                     <div className="flex gap-1 flex-wrap">
-                      {b.status === "Pending" && (
+                      {canStatus && b.status === "Pending" && (
                         <button
                           type="button"
                           onClick={() => void handleConfirm(b.id)}
                           className="bg-blue-500 text-white px-2 py-1 rounded text-xs hover:bg-blue-600"
                         >
-                          Confirm
+                          Confirmar
                         </button>
                       )}
-                      {b.status === "Confirmed" && (
+                      {canStatus && b.status === "Confirmed" && (
                         <button
                           type="button"
                           onClick={() => handleComplete(b.id)}
                           className="bg-green-600 text-white px-2 py-1 rounded text-xs hover:bg-green-700"
                         >
-                          Complete
+                          Completar
                         </button>
                       )}
                       {(b.status === "Pending" || b.status === "Confirmed") && (
                         <>
+                          {canEdit && (
                           <button
                             type="button"
                             onClick={() => openEdit(b)}
                             className="bg-gray-500 text-white px-2 py-1 rounded text-xs hover:bg-gray-600"
                           >
-                            Edit
+                            Editar
                           </button>
+                          )}
+                          {canStatus && (
                           <button
                             type="button"
                             onClick={() => handleCancel(b.id)}
                             className="bg-orange-500 text-white px-2 py-1 rounded text-xs hover:bg-orange-600"
                           >
-                            Cancel
+                            Cancelar
                           </button>
+                          )}
                         </>
                       )}
-                      {role === "Owner" && (
+                      {canDelete && (
                         <button
                           type="button"
                           onClick={() => handleDelete(b.id)}
                           className="bg-red-500 text-white px-2 py-1 rounded text-xs hover:bg-red-600"
                         >
-                          Delete
+                          Eliminar
                         </button>
                       )}
                     </div>
@@ -392,8 +422,8 @@ export default function Bookings() {
             {bookings.length === 0 && (
               <tr>
                 <td colSpan={8} className="py-8 text-center text-gray-400 text-sm">
-                  No bookings yet.
-                  {canManage && !prerequisitesMissing && ' Click "New Booking" to create one.'}
+                  Aún no hay citas.
+                  {canCreate && !prerequisitesMissing && " Pulsa «Nueva cita» para crear una."}
                 </td>
               </tr>
             )}
@@ -405,7 +435,7 @@ export default function Bookings() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg p-6 w-full max-w-[460px] shadow-xl">
             <h2 className="text-xl font-bold mb-4">
-              {editingId ? "Edit Booking" : "New Booking"}
+              {editingId ? "Editar cita" : "Nueva cita"}
             </h2>
 
             {error && (
@@ -416,14 +446,14 @@ export default function Bookings() {
 
             <form onSubmit={e => void handleSubmit(e)} className="space-y-3">
               <div>
-                <label className="block text-sm font-medium mb-1">Customer *</label>
+                <label className="block text-sm font-medium mb-1">Cliente *</label>
                 <select
                   className="w-full border p-2 rounded text-sm"
                   value={form.customerId || ""}
                   onChange={e => setForm({ ...form, customerId: Number(e.target.value) })}
                   required
                 >
-                  <option value="">Select customer…</option>
+                  <option value="">Elegir cliente…</option>
                   {customers.map(c => (
                     <option key={c.id} value={c.id}>
                       {c.fullName} — {c.phone}
@@ -433,14 +463,14 @@ export default function Bookings() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Staff *</label>
+                <label className="block text-sm font-medium mb-1">Profesional *</label>
                 <select
                   className="w-full border p-2 rounded text-sm"
                   value={form.staffId || ""}
                   onChange={e => setForm({ ...form, staffId: Number(e.target.value) })}
                   required
                 >
-                  <option value="">Select staff member…</option>
+                  <option value="">Elegir profesional…</option>
                   {activeStaff.map(s => (
                     <option key={s.id} value={s.id}>{s.fullName}</option>
                   ))}
@@ -448,14 +478,14 @@ export default function Bookings() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Service *</label>
+                <label className="block text-sm font-medium mb-1">Servicio *</label>
                 <select
                   className="w-full border p-2 rounded text-sm"
                   value={form.serviceId || ""}
                   onChange={e => setForm({ ...form, serviceId: Number(e.target.value) })}
                   required
                 >
-                  <option value="">Select service…</option>
+                  <option value="">Elegir servicio…</option>
                   {activeServices.map(s => (
                     <option key={s.id} value={s.id}>
                       {s.name} ({s.durationMinutes} min)
@@ -466,7 +496,7 @@ export default function Bookings() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Date *</label>
+                  <label className="block text-sm font-medium mb-1">Fecha *</label>
                   <input
                     type="date"
                     className="w-full border p-2 rounded text-sm"
@@ -477,7 +507,7 @@ export default function Bookings() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Start Time *</label>
+                  <label className="block text-sm font-medium mb-1">Hora de inicio *</label>
                   <input
                     type="time"
                     className="w-full border p-2 rounded text-sm"
@@ -489,17 +519,27 @@ export default function Bookings() {
               </div>
 
               <p className="text-xs text-gray-500">
-                Time must fall within the stylist&apos;s working hours (default Mon–Sat 09:00–18:00).
+                {(() => {
+                  const weekday = WEEKDAYS[new Date(`${form.bookingDate}T12:00:00`).getDay()];
+                  const salonDay = salonHours.find(day => day.day === weekday);
+                  if (!salonDay) {
+                    return "Si el profesional no tiene jornada ese día, se usa el horario del salón.";
+                  }
+                  if (salonDay.closed) {
+                    return `El salón está cerrado el ${WEEKDAY_ES[weekday]}. Si este profesional tiene jornada propia, se usará la suya.`;
+                  }
+                  return `Horario del salón el ${WEEKDAY_ES[weekday]}: ${toHhMm(salonDay.open)}–${toHhMm(salonDay.close)}. Si el profesional tiene su propia jornada, esa manda.`;
+                })()}
               </p>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Notes</label>
+                <label className="block text-sm font-medium mb-1">Notas</label>
                 <textarea
                   className="w-full border p-2 rounded text-sm"
                   rows={2}
                   value={form.notes}
                   maxLength={500}
-                  placeholder="Any notes about this appointment…"
+                  placeholder="Notas sobre esta cita…"
                   onChange={e => setForm({ ...form, notes: e.target.value })}
                 />
               </div>
@@ -511,14 +551,14 @@ export default function Bookings() {
                   disabled={saving}
                   className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-sm"
                 >
-                  Cancel
+                  Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-4 py-2 rounded bg-green-600 text-white hover:bg-green-700 text-sm disabled:opacity-60"
                 >
-                  {saving ? "Saving…" : editingId ? "Update" : "Create Booking"}
+                  {saving ? "Guardando…" : editingId ? "Actualizar" : "Crear cita"}
                 </button>
               </div>
             </form>

@@ -1,7 +1,11 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Salon.API.Authorization;
 using Salon.Application.Auth;
+using Salon.Application.Common;
+using Salon.Application.Email;
 using Salon.Application.UseCases.Bookings;
+using Salon.Domain.Common;
 
 namespace Salon.API.Controllers;
 
@@ -24,6 +28,7 @@ public class BookingsController : ControllerBase
     private readonly GetBookingByIdHandler _getByIdHandler;
     private readonly GetAuditLogsHandler _auditHandler;
     private readonly CompleteBookingHandler _completeHandler;
+    private readonly IBookingMailer _mailer;
 
     public BookingsController(
         CreateBookingHandler createHandler,
@@ -34,7 +39,8 @@ public class BookingsController : ControllerBase
         GetBookingsHandler getAllHandler,
         GetBookingByIdHandler getByIdHandler,
         GetAuditLogsHandler auditHandler,
-        CompleteBookingHandler completeHandler)
+        CompleteBookingHandler completeHandler,
+        IBookingMailer mailer)
     {
         _createHandler = createHandler;
         _updateHandler = updateHandler;
@@ -45,6 +51,7 @@ public class BookingsController : ControllerBase
         _getByIdHandler = getByIdHandler;
         _auditHandler = auditHandler;
         _completeHandler = completeHandler;
+        _mailer = mailer;
     }
 
     // POST api/bookings
@@ -57,11 +64,21 @@ public class BookingsController : ControllerBase
     /// <response code="403">Caller does not have Owner or Reception role.</response>
     /// <response code="404">Service ID does not exist.</response>
     [HttpPost]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("citas.crear")]
     public async Task<IActionResult> Create([FromBody] CreateBookingCommand command)
     {
-        var booking = await _createHandler.Handle(command);
-        return CreatedAtAction(nameof(GetById), new { id = booking.Id }, booking);
+        try
+        {
+            var booking = await _createHandler.Handle(command);
+            if (_createHandler.Rejection is not null)
+                return ScheduleRejected(_createHandler.Rejection);
+            await _mailer.NotifyAsync(booking.Id, EmailPurpose.Saved);
+            return CreatedAtAction(nameof(GetById), new { id = booking.Id }, booking);
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            return FromBookingException(ex);
+        }
     }
 
     // PUT api/bookings/{id}
@@ -74,12 +91,42 @@ public class BookingsController : ControllerBase
     /// <response code="403">Caller does not have Owner or Reception role.</response>
     /// <response code="404">Booking or Service ID does not exist.</response>
     [HttpPut("{id:int}")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("citas.editar")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateBookingCommand command)
     {
         command.Id = id;
-        var booking = await _updateHandler.Handle(command);
-        return Ok(booking);
+        try
+        {
+            var booking = await _updateHandler.Handle(command);
+            if (_updateHandler.Rejection is not null)
+                return ScheduleRejected(_updateHandler.Rejection);
+            return Ok(booking);
+        }
+        catch (Exception ex) when (ex is DomainException or NotFoundException)
+        {
+            return FromBookingException(ex);
+        }
+    }
+
+    private static IActionResult ScheduleRejected(string message) =>
+        new BadRequestObjectResult(new { error = message, code = "SCHEDULE" });
+
+    private static IActionResult FromBookingException(Exception exception)
+    {
+        if (exception is NotFoundException)
+        {
+            return new NotFoundObjectResult(new
+            {
+                error = UserFacingMessages.For(exception),
+                code = "NOT_FOUND"
+            });
+        }
+
+        return new BadRequestObjectResult(new
+        {
+            error = UserFacingMessages.For(exception),
+            code = "DOMAIN_RULE_VIOLATED"
+        });
     }
 
     // POST api/bookings/{id}/confirm
@@ -91,10 +138,11 @@ public class BookingsController : ControllerBase
     /// <response code="403">Caller does not have Owner or Reception role.</response>
     /// <response code="404">Booking ID does not exist.</response>
     [HttpPost("{id:int}/confirm")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("citas.estado", "agenda.estado")]
     public async Task<IActionResult> Confirm(int id)
     {
         await _confirmHandler.Handle(id);
+        await _mailer.NotifyAsync(id, EmailPurpose.Confirmed);
         return NoContent();
     }
 
@@ -108,7 +156,7 @@ public class BookingsController : ControllerBase
     /// <response code="403">Caller does not have Owner or Reception role.</response>
     /// <response code="404">Booking ID does not exist.</response>
     [HttpPost("{id:int}/cancel")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("citas.estado", "agenda.estado")]
     public async Task<IActionResult> Cancel(int id)
     {
         await _cancelHandler.Handle(id);
@@ -125,7 +173,7 @@ public class BookingsController : ControllerBase
     /// <response code="403">Caller does not have Owner role.</response>
     /// <response code="404">Booking ID does not exist.</response>
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("citas.eliminar")]
     public async Task<IActionResult> Delete(int id)
     {
         await _deleteHandler.Handle(id);
@@ -140,6 +188,7 @@ public class BookingsController : ControllerBase
     /// <param name="skip">Records to skip. Defaults to 0.</param>
     /// <param name="take">Max records to return. Defaults to 50.</param>
     [HttpGet]
+    [RequirePermission("citas.ver", "agenda.ver")]
     public async Task<IActionResult> GetAll([FromQuery] int skip = 0, [FromQuery] int take = 50)
     {
         var bookings = await _getAllHandler.Handle(skip, take);
@@ -153,6 +202,7 @@ public class BookingsController : ControllerBase
     /// </summary>
     /// <response code="404">Booking ID does not exist.</response>
     [HttpGet("{id:int}")]
+    [RequirePermission("citas.ver", "agenda.ver")]
     public async Task<IActionResult> GetById(int id)
     {
         var booking = await _getByIdHandler.Handle(id);
@@ -184,7 +234,7 @@ public class BookingsController : ControllerBase
     /// <response code="400">Booking is not in Confirmed status.</response>
     /// <response code="404">Booking ID does not exist.</response>
     [HttpPost("{id:int}/complete")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("citas.estado", "agenda.estado")]
     public async Task<IActionResult> Complete(int id)
     {
         await _completeHandler.Handle(id);

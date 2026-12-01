@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Salon.API.Authorization;
 using Salon.Application.Auth;
 using Salon.Application.UseCases.StaffManagement;
 using Salon.Application.UseCases.StaffSchedules;
@@ -72,7 +73,7 @@ public class StaffController : ControllerBase
     /// <response code="400">Validation failed (blank name, invalid role).</response>
     /// <response code="403">Caller does not have Owner role.</response>
     [HttpPost]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("profesionales.crear")]
     public async Task<IActionResult> Create([FromBody] CreateStaffCommand command)
     {
         var staff = await _createHandler.Handle(command);
@@ -90,7 +91,7 @@ public class StaffController : ControllerBase
     /// <response code="403">Caller does not have Owner role.</response>
     /// <response code="404">Staff ID does not exist.</response>
     [HttpPut("{id:int}")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("profesionales.editar")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateStaffCommand command)
     {
         command.Id = id;
@@ -108,7 +109,7 @@ public class StaffController : ControllerBase
     /// <response code="403">Caller does not have Owner role.</response>
     /// <response code="404">Staff ID does not exist.</response>
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("profesionales.eliminar")]
     public async Task<IActionResult> Delete(int id)
     {
         await _deleteHandler.Handle(id);
@@ -121,7 +122,7 @@ public class StaffController : ControllerBase
     /// Owner and Reception can see the full staff list.
     /// </summary>
     [HttpGet]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("profesionales.ver", "citas.ver", "agenda.ver")]
     public async Task<IActionResult> GetAll()
     {
         var staff = await _getAllHandler.Handle();
@@ -135,7 +136,7 @@ public class StaffController : ControllerBase
     /// </summary>
     /// <response code="404">Staff ID does not exist.</response>
     [HttpGet("{id:int}")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("profesionales.ver", "citas.ver", "agenda.ver")]
     public async Task<IActionResult> GetById(int id)
     {
         var staff = await _getByIdHandler.Handle(id);
@@ -151,7 +152,7 @@ public class StaffController : ControllerBase
     /// </summary>
     /// <response code="404">Staff ID does not exist.</response>
     [HttpGet("{id:int}/schedule")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Staff}")]
+    [RequirePermission("profesionales.ver", "citas.ver", "agenda.ver")]
     public async Task<IActionResult> GetSchedule(int id, [FromQuery] DateTime? date = null)
     {
         var targetDate = date ?? DateTime.UtcNow.Date;
@@ -185,7 +186,7 @@ public class StaffController : ControllerBase
     /// <response code="200">Weekly working hours returned.</response>
     /// <response code="404">Staff ID does not exist.</response>
     [HttpGet("{id:int}/working-hours")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("profesionales.ver", "citas.ver", "agenda.ver")]
     public async Task<IActionResult> GetWorkingHours(int id)
     {
         var schedule = await _getWorkingHoursHandler.Handle(id);
@@ -211,7 +212,7 @@ public class StaffController : ControllerBase
     /// <response code="400">End time is not after start time.</response>
     /// <response code="404">Staff ID does not exist.</response>
     [HttpPut("{id:int}/working-hours")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("profesionales.editar")]
     public async Task<IActionResult> UpsertWorkingHours(
         int id,
         [FromBody] UpsertStaffScheduleCommand command)
@@ -235,7 +236,7 @@ public class StaffController : ControllerBase
     /// <response code="204">Working hours removed.</response>
     /// <response code="404">No working hours found for this staff member on this day.</response>
     [HttpDelete("{id:int}/working-hours/{day:int}")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("profesionales.editar")]
     public async Task<IActionResult> DeleteWorkingHours(int id, int day)
     {
         var command = new DeleteStaffScheduleCommand

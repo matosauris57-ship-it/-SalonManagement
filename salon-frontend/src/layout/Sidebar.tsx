@@ -1,5 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { clearAuth, getUserEmail, getUserRole } from "../auth/authUtils";
+import { roleEs } from "../i18n/es";
+import { can, canAny, usePermissionsRevision } from "../auth/permissions";
 
 function Icon({ d, size = 18 }: { d: string; size?: number }) {
   return (
@@ -35,6 +37,7 @@ const I = {
   percent: "M19 5L5 19M9 6.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zm11 11a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
   wallet: "M21 12V7H5a2 2 0 0 1 0-4h14v4M3 5v14a2 2 0 0 0 2 2h16v-5M3 5a2 2 0 0 0-2 2v3h20M23 12h-4a2 2 0 0 0 0 4h4v-4z",
   box: "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12",
+  settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z",
 };
 
 function NavItem({
@@ -96,6 +99,7 @@ export default function Sidebar({
   const role = getUserRole();
   const email = getUserEmail();
   const location = useLocation();
+  usePermissionsRevision();
 
   const active = (path: string) =>
     location.pathname === path || location.pathname.startsWith(path + "/");
@@ -103,7 +107,7 @@ export default function Sidebar({
   const initials = email ? email.substring(0, 2).toUpperCase() : "??";
   const displayName = email
     ? email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (l: string) => l.toUpperCase())
-    : "User";
+    : "Usuario";
 
   const logout = () => {
     clearAuth();
@@ -150,40 +154,28 @@ export default function Sidebar({
             SalonSystem
           </div>
           <small className="text-[12px]" style={{ color: "var(--muted)" }}>
-            Salon management
+            Gestión del salón
           </small>
         </div>
       </div>
 
-      <nav className="flex flex-col gap-0.5 flex-1 overflow-y-auto" aria-label="Main">
-        <SectionLabel label="Main" />
-        {nav("/dashboard", I.home, "Dashboard", "/dashboard")}
-        {nav("/calendar", I.calendar, "Diary", "/calendar")}
+      <nav className="flex flex-col gap-0.5 flex-1 overflow-y-auto" aria-label="Principal">
+        <SectionLabel label="Principal" />
+        {can("dashboard.ver") && nav("/dashboard", I.home, "Dashboard", "/dashboard")}
+        {can("agenda.ver") && nav("/calendar", I.calendar, "Agenda", "/calendar")}
+        {can("citas.ver") && nav("/bookings", I.calendar, role === "Staff" ? "Mis citas" : "Citas", "/bookings")}
+        {can("clientes.ver") && nav("/customers", I.users2, "Clientes", "/customers")}
+        {can("profesionales.ver") && nav("/staff", I.user, "Profesionales", "/staff")}
+        {can("servicios.ver") && nav("/services", I.wrench, "Servicios", "/services")}
+        {can("productos.ver") && nav("/inventory", I.box, "Productos", "/inventory")}
+        {canAny("horario.ver", "cuentas.ver", "pagos.ver", "correos.ver") &&
+          nav("/configuracion", I.settings, "Configuración", "/configuracion")}
 
-        {(role === "Owner" || role === "Reception") && (
-          <>
-            {nav("/bookings", I.calendar, "Appointments", "/bookings")}
-            {nav("/customers", I.users2, "Clients", "/customers")}
-            {nav("/staff", I.user, "Stylists", "/staff")}
-            {nav("/services", I.wrench, "Services", "/services")}
-            {nav("/inventory", I.box, "Retail", "/inventory")}
-          </>
+        {(can("ventas.ver") || can("pagos.ver")) && (
+          <SectionLabel label="Gestión" />
         )}
-
-        {role === "Staff" && nav("/bookings", I.calendar, "My bookings", "/bookings")}
-
-        {role === "Owner" && (
-          <>
-            <SectionLabel label="Management" />
-            {nav("/sales", I.dollar, "Sales", "/sales")}
-            {nav("/commissions/settings", I.percent, "Commission settings", "/commissions/settings")}
-            {nav("/commissions/earnings", I.wallet, "Staff earnings", "/commissions/earnings")}
-            {nav("/reports", I.chart, "Reports", "/reports")}
-            <SectionLabel label="Admin" />
-            {nav("/users", I.shield, "Team & roles", "/users")}
-            {nav("/auditlog", I.clipboard, "Activity", "/auditlog")}
-          </>
-        )}
+        {can("ventas.ver") && nav("/sales", I.dollar, "Ventas", "/sales")}
+        {can("pagos.ver") && nav("/commissions/earnings", I.wallet, "Pagos al personal", "/commissions/earnings")}
       </nav>
 
       <div className="pt-2" style={{ borderTop: "1px solid var(--line)" }}>
@@ -199,7 +191,7 @@ export default function Sidebar({
               {displayName}
             </div>
             <div className="text-[12px]" style={{ color: "var(--muted)" }}>
-              {role}
+              {roleEs(role)}
             </div>
           </div>
         </div>
@@ -218,7 +210,7 @@ export default function Sidebar({
           }}
         >
           <Icon d={I.logout} size={15} />
-          Sign out
+          Cerrar sesión
         </button>
       </div>
     </aside>

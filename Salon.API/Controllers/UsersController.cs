@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Salon.API.Authorization;
 using Salon.Application.Auth;
 using Salon.Application.UseCases.Auth.Users;
 using Salon.Application.UseCases.Users;
@@ -36,7 +37,7 @@ public class UsersController : ControllerBase
 
     // GET /api/users — Owner only
     [HttpGet]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("cuentas.ver")]
     public async Task<IActionResult> GetAll()
     {
         var users = await _getUsers.Handle();
@@ -46,7 +47,7 @@ public class UsersController : ControllerBase
     // POST /api/users — Owner only
     // Returns the generated password once — frontend shows it to the Owner
     [HttpPost]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("cuentas.crear")]
     public async Task<IActionResult> Create([FromBody] CreateUserCommand command)
     {
         var result = await _createUser.Handle(command);
@@ -59,7 +60,7 @@ public class UsersController : ControllerBase
 
     // POST /api/users/{id}/reset-password — Owner only
     [HttpPost("{id:int}/reset-password")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("cuentas.editar")]
     public async Task<IActionResult> ResetPassword(int id)
     {
         var generatedPassword = await _resetPassword.Handle(id);
@@ -76,7 +77,7 @@ public class UsersController : ControllerBase
 
     // PATCH /api/users/{id}/status — Owner only
     [HttpPatch("{id:int}/status")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("cuentas.estado")]
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateUserStatusCommand command)
     {
         await _updateStatus.Handle(id, command.Status);
@@ -85,7 +86,7 @@ public class UsersController : ControllerBase
 
     // DELETE /api/users/{id} — Owner only
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("cuentas.eliminar")]
     public async Task<IActionResult> Delete(int id)
     {
         await _deleteUser.Handle(id);

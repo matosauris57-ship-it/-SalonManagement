@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Salon.API.Authorization;
 using Salon.Application.Auth;
 using Salon.Application.UseCases.Commissions;
 
@@ -10,7 +11,7 @@ namespace Salon.API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/commissions")]
-[Authorize(Roles = Roles.Owner)]
+[Authorize]
 public class CommissionController : ControllerBase
 {
     private readonly GetCommissionRulesHandler _getRulesHandler;
@@ -32,6 +33,7 @@ public class CommissionController : ControllerBase
 
     /// <summary>Returns all commission rules with their tiers.</summary>
     [HttpGet("rules")]
+    [RequirePermission("pagos.ver")]
     public async Task<IActionResult> GetRules()
     {
         var rules = await _getRulesHandler.Handle();
@@ -44,6 +46,7 @@ public class CommissionController : ControllerBase
     /// For tiered rules include a Tiers array — previous tiers are replaced.
     /// </summary>
     [HttpPut("rules/{staffId:int}")]
+    [RequirePermission("pagos.editar")]
     public async Task<IActionResult> UpsertRule(int staffId, [FromBody] UpsertCommissionRuleCommand command)
     {
         command.StaffId = staffId;
@@ -56,6 +59,7 @@ public class CommissionController : ControllerBase
     /// Defaults to current calendar month if no dates provided.
     /// </summary>
     [HttpGet("staff/{staffId:int}")]
+    [RequirePermission("pagos.ver")]
     public async Task<IActionResult> GetStaffCommissions(int staffId, [FromQuery] DateTime? from = null, [FromQuery] DateTime? to = null)
     {
         var now = DateTime.UtcNow;
@@ -72,6 +76,7 @@ public class CommissionController : ControllerBase
     /// Pass a list of CommissionIds to mark specific ones, or an empty list to mark ALL pending commissions for this staff member as paid.
     /// </summary>
     [HttpPost("pay/{staffId:int}")]
+    [RequirePermission("pagos.editar")]
     public async Task<IActionResult> MarkPaid(int staffId, [FromBody] MarkCommissionPaidCommand command)
     {
         command.StaffId = staffId;

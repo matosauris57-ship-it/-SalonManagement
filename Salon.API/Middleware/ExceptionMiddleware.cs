@@ -2,6 +2,7 @@
 using System.Text.Json;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Salon.Application.Common;
 using Salon.Domain.Common;
 
 namespace Salon.API.Middleware;
@@ -59,40 +60,43 @@ public class ExceptionMiddleware
         var (statusCode, errorCode, message) = exception switch
         {
             DomainException domainEx =>
-                (HttpStatusCode.BadRequest, "DOMAIN_RULE_VIOLATED", domainEx.Message),
+                (HttpStatusCode.BadRequest, "DOMAIN_RULE_VIOLATED", UserFacingMessages.For(domainEx)),
 
             NotFoundException notFoundEx =>
-                (HttpStatusCode.NotFound, "NOT_FOUND", notFoundEx.Message),
+                (HttpStatusCode.NotFound, "NOT_FOUND", UserFacingMessages.For(notFoundEx)),
 
             ValidationException validationEx =>
                 (HttpStatusCode.BadRequest, "VALIDATION_FAILED",
-                    string.Join("; ", validationEx.Errors.Select(e => e.ErrorMessage))),
+                    UserFacingMessages.Translate(string.Join(" ", validationEx.Errors.Select(e => e.ErrorMessage)))),
 
             DbUpdateConcurrencyException =>
                 (HttpStatusCode.Conflict, "CONCURRENCY_CONFLICT",
-                    "The record was modified by another user. Please reload and try again."),
+                    "Otra persona acaba de modificar este registro. Recarga la página e inténtalo de nuevo."),
 
             UnauthorizedException unauthorizedEx =>
-                (HttpStatusCode.Unauthorized, "UNAUTHORIZED", unauthorizedEx.Message),
+                (HttpStatusCode.Unauthorized, "UNAUTHORIZED", UserFacingMessages.Translate(unauthorizedEx.Message)),
 
             UnauthorizedAccessException unauthorizedAccessEx =>
-                (HttpStatusCode.Unauthorized, "UNAUTHORIZED", unauthorizedAccessEx.Message),
+                (HttpStatusCode.Unauthorized, "UNAUTHORIZED", UserFacingMessages.Translate(unauthorizedAccessEx.Message)),
 
             ApplicationException appEx =>
-                (HttpStatusCode.BadRequest, "BAD_REQUEST", appEx.Message),
+                (HttpStatusCode.BadRequest, "BAD_REQUEST", UserFacingMessages.Translate(appEx.Message)),
 
             _ => (
                 HttpStatusCode.InternalServerError,
                 "INTERNAL_ERROR",
-                _env.IsDevelopment()
-                    ? exception.Message
-                    : "An unexpected error occurred. Please try again.")
+                "Ocurrió un error inesperado. Inténtalo de nuevo.")
         };
 
         context.Response.StatusCode = (int)statusCode;
 
         var response = JsonSerializer.Serialize(
-            new { error = message, code = errorCode },
+            new
+            {
+                error = message,
+                code = errorCode,
+                detail = _env.IsDevelopment() ? exception.Message : null
+            },
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 
         return context.Response.WriteAsync(response);

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Salon.API.Authorization;
 using Salon.Application.Auth;
 using Salon.Application.UseCases.CashDrawer;
 using Salon.Application.UseCases.Categories;
@@ -42,16 +43,16 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("products")]
-    [Authorize(Policy = AuthorizationPolicies.OwnerOrReception)]
+    [RequirePermission("productos.ver")]
     public async Task<IActionResult> GetProducts() => Ok(await _getProducts.Handle());
 
     [HttpPost("products")]
-    [Authorize(Policy = AuthorizationPolicies.OwnerOnly)]
+    [RequirePermission("productos.crear")]
     public async Task<IActionResult> CreateProduct([FromBody] CreateProductCommand command)
         => Created("", await _createProduct.Handle(command));
 
     [HttpPost("products/{id:int}/stock")]
-    [Authorize(Policy = AuthorizationPolicies.OwnerOrReception)]
+    [RequirePermission("productos.editar")]
     public async Task<IActionResult> AdjustStock(int id, [FromBody] AdjustStockCommand command)
     {
         command.ProductId = id;
@@ -59,25 +60,25 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("categories")]
-    [Authorize(Policy = AuthorizationPolicies.OwnerOrReception)]
+    [RequirePermission("productos.ver")]
     public async Task<IActionResult> GetCategories() => Ok(await _getCategories.Handle());
 
     [HttpPost("categories")]
-    [Authorize(Policy = AuthorizationPolicies.OwnerOnly)]
+    [RequirePermission("productos.crear")]
     public async Task<IActionResult> CreateCategory([FromBody] CreateCategoryCommand command)
         => Created("", await _createCategory.Handle(command));
 
     [HttpGet("cash-drawer")]
-    [Authorize(Policy = AuthorizationPolicies.OwnerOnly)]
+    [RequirePermission("ventas.ver")]
     public async Task<IActionResult> GetCashSessions() => Ok(await _getCashSessions.Handle());
 
     [HttpPost("cash-drawer/open")]
-    [Authorize(Policy = AuthorizationPolicies.OwnerOrReception)]
+    [RequirePermission("ventas.crear")]
     public async Task<IActionResult> OpenCash([FromBody] OpenCashDrawerCommand command)
         => Created("", await _openCash.Handle(command));
 
     [HttpPost("cash-drawer/{id:int}/close")]
-    [Authorize(Policy = AuthorizationPolicies.OwnerOrReception)]
+    [RequirePermission("ventas.estado")]
     public async Task<IActionResult> CloseCash(int id, [FromBody] CloseCashDrawerCommand command)
     {
         command.SessionId = id;

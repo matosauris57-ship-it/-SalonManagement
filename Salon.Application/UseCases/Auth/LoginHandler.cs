@@ -1,4 +1,5 @@
-﻿using Salon.Application.Security;
+﻿using Salon.Application.Auth;
+using Salon.Application.Security;
 using Salon.Domain.Common;
 
 namespace Salon.Application.UseCases.Auth;
@@ -12,15 +13,18 @@ public class LoginHandler
     private readonly Domain.Interfaces.IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITokenService _tokenService;
+    private readonly IRolePermissionStore _permissions;
 
     public LoginHandler(
         Domain.Interfaces.IUserRepository userRepository,
         IPasswordHasher passwordHasher,
-        ITokenService tokenService)
+        ITokenService tokenService,
+        IRolePermissionStore permissions)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
+        _permissions = permissions;
     }
 
     public async Task<LoginResult> Handle(LoginCommand command)
@@ -54,10 +58,10 @@ public class LoginHandler
         await _userRepository.SaveChangesAsync();
 
         var tokens = _tokenService.CreateTokenPair(user);
-        return LoginResult.Success(Map(tokens));
+        return LoginResult.Success(Map(tokens, _permissions));
     }
 
-    internal static LoginResponse Map(TokenPair tokens) => new()
+    internal static LoginResponse Map(TokenPair tokens, IRolePermissionStore permissions) => new()
     {
         Token = tokens.AccessToken,
         RefreshToken = tokens.RefreshToken,
@@ -66,14 +70,20 @@ public class LoginHandler
         ExpiresAt = tokens.AccessTokenExpiresAt,
         RefreshTokenExpiresAt = tokens.RefreshTokenExpiresAt,
         MustChangePassword = tokens.MustChangePassword,
+        Permissions = permissions.Get(tokens.Role),
     };
 }
 
 public class RefreshTokenHandler
 {
     private readonly ITokenService _tokenService;
+    private readonly IRolePermissionStore _permissions;
 
-    public RefreshTokenHandler(ITokenService tokenService) => _tokenService = tokenService;
+    public RefreshTokenHandler(ITokenService tokenService, IRolePermissionStore permissions)
+    {
+        _tokenService = tokenService;
+        _permissions = permissions;
+    }
 
     public async Task<LoginResult> Handle(RefreshTokenCommand command)
     {
@@ -83,7 +93,7 @@ public class RefreshTokenHandler
         try
         {
             var tokens = await _tokenService.RefreshAsync(command.RefreshToken);
-            return LoginResult.Success(LoginHandler.Map(tokens));
+            return LoginResult.Success(LoginHandler.Map(tokens, _permissions));
         }
         catch (DomainException ex)
         {

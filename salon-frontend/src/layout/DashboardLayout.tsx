@@ -1,29 +1,33 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
-import { getUserEmail } from "../auth/authUtils";
+import { getUserEmail, setPermissions } from "../auth/authUtils";
 import { useTheme } from "../theme/ThemeProvider";
+import api from "../api/axios";
 
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
-  "/calendar": "Diary",
-  "/bookings": "Appointments",
-  "/customers": "Clients",
-  "/staff": "Stylists",
-  "/services": "Services",
-  "/sales": "Sales & payments",
-  "/inventory": "Retail",
-  "/users": "Team & roles",
-  "/auditlog": "Activity",
-  "/reports": "Reports",
-  "/commissions/settings": "Commission settings",
-  "/commissions/earnings": "Staff earnings",
+  "/calendar": "Agenda",
+  "/bookings": "Citas",
+  "/customers": "Clientes",
+  "/staff": "Profesionales",
+  "/services": "Servicios",
+  "/sales": "Ventas y pagos",
+  "/inventory": "Productos",
+  "/horario": "Horario",
+  "/users": "Equipo y roles",
+  "/auditlog": "Actividad",
+  "/reports": "Informes",
+  "/commissions/settings": "Comisiones",
+  "/commissions/earnings": "Pagos al personal",
 };
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const location = useLocation();
-  const title = PAGE_TITLES[location.pathname] ?? "SalonSystem";
-  const today = new Date().toLocaleDateString("en-ZA", {
+  const title = location.pathname.startsWith("/configuracion")
+    ? "Configuración"
+    : PAGE_TITLES[location.pathname] ?? "SalonSystem";
+  const today = new Date().toLocaleDateString("es-ES", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -33,6 +37,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  useEffect(() => {
+    api.get<{ permissions: string[] }>("/permissions/me")
+      .then(res => {
+        if (Array.isArray(res.data.permissions)) setPermissions(res.data.permissions);
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <div className="salon-app" style={{ background: "var(--bg)" }}>
       <Sidebar mobileOpen={mobileOpen} onNavigate={() => setMobileOpen(false)} />
@@ -40,7 +52,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       {mobileOpen && (
         <button
           type="button"
-          aria-label="Close menu"
+          aria-label="Cerrar menú"
           className="fixed inset-0 z-30 border-0 cursor-pointer md:hidden"
           style={{ background: "transparent" }}
           onClick={() => setMobileOpen(false)}
@@ -59,7 +71,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <button
             type="button"
             className="salon-btn md:hidden"
-            aria-label="Open menu"
+            aria-label="Abrir menú"
             onClick={() => setMobileOpen(o => !o)}
           >
             ☰
@@ -81,8 +93,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             type="button"
             className="salon-btn"
             onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            title="Toggle theme"
+            aria-label={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+            title="Cambiar tema"
           >
             {theme === "dark" ? "☀" : "☾"}
           </button>

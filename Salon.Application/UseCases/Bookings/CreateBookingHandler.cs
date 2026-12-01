@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using Salon.Application.Common.Interfaces;
 using Salon.Application.DTOs;
+using Salon.Application.Scheduling;
 using Salon.Domain.Common;
 using Salon.Domain.Entities;
 using Salon.Domain.Interfaces;
@@ -20,6 +21,10 @@ public class CreateBookingHandler
     private readonly ICurrentUserService _currentUser;
     private readonly IStaffScheduleRepository _scheduleRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ISalonHours? _salonHours;
+
+    /// <summary>Mensaje para la pantalla cuando el horario no permite la cita. Null si se pudo crear.</summary>
+    public string? Rejection { get; private set; }
 
     public CreateBookingHandler(
         IBookingRepository bookingRepository,
@@ -29,7 +34,8 @@ public class CreateBookingHandler
         IAuditLogRepository auditLog,
         ICurrentUserService currentUser,
         IStaffScheduleRepository scheduleRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ISalonHours? salonHours = null)
     {
         _bookingRepository = bookingRepository;
         _serviceRepository = serviceRepository;
@@ -39,11 +45,13 @@ public class CreateBookingHandler
         _currentUser = currentUser;
         _scheduleRepository = scheduleRepository;
         _unitOfWork = unitOfWork;
+        _salonHours = salonHours;
     }
 
     public async Task<BookingDto> Handle(CreateBookingCommand command)
     {
         Booking? created = null;
+        string? scheduleRejection = null;
 
         await _unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
@@ -68,14 +76,10 @@ public class CreateBookingHandler
             var endTime = command.StartTime.Add(TimeSpan.FromMinutes(service.DurationMinutes));
             var dayOfWeek = command.BookingDate.DayOfWeek;
             var schedule = await _scheduleRepository.GetByStaffIdAndDayAsync(command.StaffId, dayOfWeek);
-
-            if (schedule is null)
-                throw new DomainException($"Staff member is not available on {dayOfWeek}s.");
-
-            if (!schedule.CoversWindow(command.StartTime, endTime))
-                throw new DomainException(
-                    $"Booking time {command.StartTime:hh\\:mm}–{endTime:hh\\:mm} falls outside " +
-                    $"working hours ({schedule.StartTime:hh\\:mm}–{schedule.EndTime:hh\\:mm}).");
+            scheduleRejection = BookingScheduleRules.Rejection(
+                schedule, _salonHours, dayOfWeek, command.StartTime, endTime);
+            if (scheduleRejection is not null)
+                return;
 
             var overlap = await _bookingRepository.ExistsOverlappingBookingAsync(
                 command.StaffId, command.BookingDate, command.StartTime, endTime);
@@ -100,6 +104,12 @@ public class CreateBookingHandler
 
             created = booking;
         });
+
+        if (scheduleRejection is not null)
+        {
+            Rejection = scheduleRejection;
+            return null!;
+        }
 
         return ToDto(created!);
     }

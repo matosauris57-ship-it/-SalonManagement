@@ -12,4 +12,5 @@ public class LoginResponse
     public DateTime ExpiresAt { get; set; }
     public DateTime RefreshTokenExpiresAt { get; set; }
     public bool MustChangePassword { get; set; }
+    public IReadOnlyList<string> Permissions { get; set; } = [];
 }

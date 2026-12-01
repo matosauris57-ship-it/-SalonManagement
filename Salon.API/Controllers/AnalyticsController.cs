@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Salon.API.Authorization;
 using Salon.Application.Auth;
 using Salon.Application.UseCases.Analytics;
 
@@ -7,7 +8,7 @@ namespace Salon.API.Controllers;
 
 [ApiController]
 [Route("api/analytics")]
-[Authorize(Roles = Roles.Owner)]
+[Authorize]
 public class AnalyticsController : ControllerBase
 {
     private readonly GetDashboardAnalyticsHandler _handler;
@@ -22,6 +23,7 @@ public class AnalyticsController : ControllerBase
     /// Defaults to the last 30 days if no dates provided.
     /// </summary>
     [HttpGet("dashboard")]
+    [RequirePermission("informes.ver")]
     public async Task<IActionResult> GetDashboard(
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to)

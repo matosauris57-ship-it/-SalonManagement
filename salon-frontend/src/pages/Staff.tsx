@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../api/axios";
+import { jobEs, statusEs } from "../i18n/es";
+import { can } from "../auth/permissions";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -38,18 +40,21 @@ const SALON_ROLES: SalonRole[] = [
 ];
 
 const DAYS_OF_WEEK = [
-  { label: "Monday",    value: 1 },
-  { label: "Tuesday",   value: 2 },
-  { label: "Wednesday", value: 3 },
-  { label: "Thursday",  value: 4 },
-  { label: "Friday",    value: 5 },
-  { label: "Saturday",  value: 6 },
-  { label: "Sunday",    value: 0 },
+  { label: "Lunes",     value: 1 },
+  { label: "Martes",    value: 2 },
+  { label: "Miércoles", value: 3 },
+  { label: "Jueves",    value: 4 },
+  { label: "Viernes",   value: 5 },
+  { label: "Sábado",    value: 6 },
+  { label: "Domingo",   value: 0 },
 ];
 
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function Staff() {
+  const canCreate = can("profesionales.crear");
+  const canEdit = can("profesionales.editar");
+  const canDelete = can("profesionales.eliminar");
   const [staff,     setStaff]     = useState<StaffMember[]>([]);
   const [loading,   setLoading]   = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -113,14 +118,14 @@ export default function Staff() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm("Delete this staff member? Their booking history will be kept.")) return;
+    if (!confirm("¿Eliminar a este profesional? Se conserva el historial de citas.")) return;
     try {
       await api.delete(`/staff/${id}`);
       fetchStaff();
       if (hoursStaff?.id === id) setHoursStaff(null);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { error?: string } } };
-      alert(axiosErr?.response?.data?.error ?? "Delete failed");
+      alert(axiosErr?.response?.data?.error ?? "No se pudo eliminar");
     }
   };
 
@@ -142,7 +147,7 @@ export default function Staff() {
       fetchStaff();
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { error?: string } } };
-      setError(axiosErr?.response?.data?.error ?? "Operation failed");
+      setError(axiosErr?.response?.data?.error ?? "No se pudo guardar");
     }
   };
 
@@ -158,7 +163,7 @@ export default function Staff() {
       const res = await api.get<WeeklyWorkingHours>(`/staff/${member.id}/working-hours`);
       setWeeklyHours(res.data);
     } catch {
-      setHoursError("Failed to load working hours.");
+      setHoursError("No se pudo cargar el horario.");
     } finally {
       setHoursLoading(false);
     }
@@ -199,7 +204,7 @@ export default function Staff() {
       setEditingDay(null);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { error?: string } } };
-      setHoursError(axiosErr?.response?.data?.error ?? "Failed to save working hours.");
+      setHoursError(axiosErr?.response?.data?.error ?? "No se pudo guardar el horario.");
     } finally {
       setSavingDay(false);
     }
@@ -207,7 +212,7 @@ export default function Staff() {
 
   const deleteDay = async (dayValue: number) => {
     if (!hoursStaff) return;
-    if (!confirm("Remove this working day?")) return;
+    if (!confirm("¿Quitar este día de trabajo?")) return;
     setHoursError(null);
     try {
       await api.delete(`/staff/${hoursStaff.id}/working-hours/${dayValue}`);
@@ -216,11 +221,11 @@ export default function Staff() {
       setEditingDay(null);
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { error?: string } } };
-      setHoursError(axiosErr?.response?.data?.error ?? "Failed to remove day.");
+      setHoursError(axiosErr?.response?.data?.error ?? "No se pudo quitar el día.");
     }
   };
 
-  if (loading) return <div className="p-6 text-gray-500">Loading staff…</div>;
+  if (loading) return <div className="p-6 text-gray-500">Cargando profesionales…</div>;
 
   // ── Render ──────────────────────────────────────────────────────
 
@@ -230,23 +235,25 @@ export default function Staff() {
       {/* ── Left: staff table ───────────────────────────────────── */}
       <div className={hoursStaff ? "flex-1 min-w-0" : "w-full"}>
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold">Staff Management</h1>
+          <h1 className="text-2xl font-bold">Profesionales</h1>
+          {canCreate && (
           <button
             onClick={openAdd}
             className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
           >
-            Add Staff
+            Añadir profesional
           </button>
+          )}
         </div>
 
         <table className="w-full bg-white rounded shadow">
           <thead>
             <tr className="bg-gray-100 border-b text-left">
-              <th className="py-3 px-4">Name</th>
-              <th className="py-3 px-4">Phone</th>
-              <th className="py-3 px-4">Job Role</th>
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4">Actions</th>
+              <th className="py-3 px-4">Nombre</th>
+              <th className="py-3 px-4">Teléfono</th>
+              <th className="py-3 px-4">Puesto</th>
+              <th className="py-3 px-4">Estado</th>
+              {(canEdit || canDelete) && <th className="py-3 px-4">Acciones</th>}
             </tr>
           </thead>
           <tbody>
@@ -259,23 +266,27 @@ export default function Staff() {
               >
                 <td className="py-3 px-4 font-medium">{member.fullName}</td>
                 <td className="py-3 px-4 text-sm text-gray-600">{member.phone}</td>
-                <td className="py-3 px-4 text-sm">{member.role}</td>
+                <td className="py-3 px-4 text-sm">{jobEs(member.role)}</td>
                 <td className="py-3 px-4">
                   <span className={`text-xs px-2 py-1 rounded-full font-medium ${
                     member.status === "Active"
                       ? "bg-green-100 text-green-700"
                       : "bg-gray-100 text-gray-500"
                   }`}>
-                    {member.status}
+                    {statusEs(member.status)}
                   </span>
                 </td>
+                {(canEdit || canDelete) && (
                 <td className="py-3 px-4 space-x-2">
+                  {canEdit && (
                   <button
                     onClick={() => openEdit(member)}
                     className="bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600"
                   >
-                    Edit
+                    Editar
                   </button>
+                  )}
+                  {canEdit && (
                   <button
                     onClick={() =>
                       hoursStaff?.id === member.id
@@ -288,21 +299,25 @@ export default function Staff() {
                         : "bg-teal-500 text-white hover:bg-teal-600"
                     }`}
                   >
-                    {hoursStaff?.id === member.id ? "Close Hours" : "Hours"}
+                    {hoursStaff?.id === member.id ? "Cerrar horario" : "Horario"}
                   </button>
+                  )}
+                  {canDelete && (
                   <button
                     onClick={() => handleDelete(member.id)}
                     className="bg-red-500 text-white px-3 py-1 rounded text-sm hover:bg-red-600"
                   >
-                    Delete
+                    Eliminar
                   </button>
+                  )}
                 </td>
+                )}
               </tr>
             ))}
             {staff.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-8 text-center text-gray-400 text-sm">
-                  No staff members yet. Click "Add Staff" to get started.
+                  Aún no hay profesionales. Pulsa «Añadir profesional» para empezar.
                 </td>
               </tr>
             )}
@@ -318,7 +333,7 @@ export default function Staff() {
             {/* Panel header */}
             <div className="flex items-center justify-between px-5 py-4 border-b">
               <div>
-                <h2 className="font-bold text-gray-800">Working Hours</h2>
+                <h2 className="font-bold text-gray-800">Horario</h2>
                 <p className="text-sm text-teal-600 font-medium">{hoursStaff.fullName}</p>
               </div>
               <button
@@ -339,7 +354,7 @@ export default function Staff() {
             {/* Loading */}
             {hoursLoading && (
               <div className="px-5 py-8 text-center text-gray-400 text-sm">
-                Loading…
+                Cargando…
               </div>
             )}
 
@@ -371,23 +386,23 @@ export default function Staff() {
                                   onClick={() => startEditDay(day.value)}
                                   className="text-xs text-blue-500 hover:text-blue-700 underline"
                                 >
-                                  Edit
+                                  Editar
                                 </button>
                                 <button
                                   onClick={() => deleteDay(day.value)}
                                   className="text-xs text-red-400 hover:text-red-600 underline"
                                 >
-                                  Remove
+                                  Quitar
                                 </button>
                               </>
                             ) : (
                               <>
-                                <span className="text-xs text-gray-400 italic">Not working</span>
+                                <span className="text-xs text-gray-400 italic">No trabaja</span>
                                 <button
                                   onClick={() => startEditDay(day.value)}
                                   className="text-xs text-teal-500 hover:text-teal-700 underline"
                                 >
-                                  + Add
+                                  + Añadir
                                 </button>
                               </>
                             )}
@@ -400,7 +415,7 @@ export default function Staff() {
                         <div className="mt-2 bg-gray-50 rounded p-3 space-y-2">
                           <div className="flex gap-3 items-center">
                             <div className="flex-1">
-                              <label className="block text-xs text-gray-500 mb-1">Start</label>
+                              <label className="block text-xs text-gray-500 mb-1">Inicio</label>
                               <input
                                 type="time"
                                 className="w-full border rounded px-2 py-1 text-sm"
@@ -409,7 +424,7 @@ export default function Staff() {
                               />
                             </div>
                             <div className="flex-1">
-                              <label className="block text-xs text-gray-500 mb-1">End</label>
+                              <label className="block text-xs text-gray-500 mb-1">Fin</label>
                               <input
                                 type="time"
                                 className="w-full border rounded px-2 py-1 text-sm"
@@ -423,14 +438,14 @@ export default function Staff() {
                               onClick={cancelEditDay}
                               className="text-xs px-3 py-1 rounded bg-gray-200 hover:bg-gray-300"
                             >
-                              Cancel
+                              Cancelar
                             </button>
                             <button
                               onClick={() => saveDay(day.value)}
                               disabled={savingDay}
                               className="text-xs px-3 py-1 rounded bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-50"
                             >
-                              {savingDay ? "Saving…" : "Save"}
+                              {savingDay ? "Guardando…" : "Guardar"}
                             </button>
                           </div>
                         </div>
@@ -445,8 +460,8 @@ export default function Staff() {
             {!hoursLoading && weeklyHours && (
               <div className="px-5 py-3 border-t bg-gray-50 rounded-b">
                 <p className="text-xs text-gray-400">
-                  Days with no hours set are treated as unavailable.
-                  Bookings outside these hours will be rejected.
+                  Los días sin horario se tratan como no disponibles.
+                  Las citas fuera de estas horas se rechazan.
                 </p>
               </div>
             )}
@@ -459,7 +474,7 @@ export default function Staff() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-[420px] shadow-xl">
             <h2 className="text-xl font-bold mb-4">
-              {editingId ? "Edit Staff Member" : "Add Staff Member"}
+              {editingId ? "Editar profesional" : "Añadir profesional"}
             </h2>
 
             {error && (
@@ -471,7 +486,7 @@ export default function Staff() {
             <form onSubmit={handleSubmit} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium mb-1">First Name *</label>
+                  <label className="block text-sm font-medium mb-1">Nombre *</label>
                   <input
                     className="w-full border p-2 rounded"
                     value={form.firstName}
@@ -480,7 +495,7 @@ export default function Staff() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Last Name *</label>
+                  <label className="block text-sm font-medium mb-1">Apellidos *</label>
                   <input
                     className="w-full border p-2 rounded"
                     value={form.lastName}
@@ -491,7 +506,7 @@ export default function Staff() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Phone *</label>
+                <label className="block text-sm font-medium mb-1">Teléfono *</label>
                 <input
                   className="w-full border p-2 rounded"
                   value={form.phone}
@@ -501,7 +516,7 @@ export default function Staff() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Email (optional)</label>
+                <label className="block text-sm font-medium mb-1">Email (opcional)</label>
                 <input
                   type="email"
                   className="w-full border p-2 rounded"
@@ -511,29 +526,29 @@ export default function Staff() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Job Role *</label>
+                <label className="block text-sm font-medium mb-1">Puesto *</label>
                 <select
                   className="w-full border p-2 rounded"
                   value={form.role}
                   onChange={e => setForm({ ...form, role: e.target.value as SalonRole })}
                 >
-                  {SALON_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                  {SALON_ROLES.map(r => <option key={r} value={r}>{jobEs(r)}</option>)}
                 </select>
                 <p className="text-xs text-gray-400 mt-1">
-                  This is the salon job title, not the system login role.
+                  Es el puesto en el salón, no el rol de acceso al sistema.
                 </p>
               </div>
 
               {editingId && (
                 <div>
-                  <label className="block text-sm font-medium mb-1">Status</label>
+                  <label className="block text-sm font-medium mb-1">Estado</label>
                   <select
                     className="w-full border p-2 rounded"
                     value={form.status}
                     onChange={e => setForm({ ...form, status: e.target.value })}
                   >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
+                    <option value="Active">Activo</option>
+                    <option value="Inactive">Inactivo</option>
                   </select>
                 </div>
               )}
@@ -544,13 +559,13 @@ export default function Staff() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-sm"
                 >
-                  Cancel
+                  Cancelar
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded bg-green-600 text-white hover:bg-green-700 text-sm"
                 >
-                  {editingId ? "Update" : "Add Staff"}
+                  {editingId ? "Actualizar" : "Añadir profesional"}
                 </button>
               </div>
             </form>

@@ -2,8 +2,14 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
+using Salon.API.Authorization;
+using Salon.API.Email;
 using Salon.API.Hosting;
 using Salon.API.Middleware;
+using Salon.API.Scheduling;
+using Salon.Application.Auth;
+using Salon.Application.Email;
+using Salon.Application.Scheduling;
 using Salon.Application;
 using Salon.Application.Security;
 using Salon.Infrastructure;
@@ -29,6 +35,10 @@ try
 
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddSingleton<ISalonHours, SalonHoursStore>();
+    builder.Services.AddSingleton<IEmailTemplateStore, EmailTemplateStore>();
+    builder.Services.AddScoped<IBookingMailer, SmtpBookingMailer>();
+    builder.Services.AddSingleton<IRolePermissionStore, RolePermissionStore>();
 
     builder.Services.AddRateLimiter(options =>
     {

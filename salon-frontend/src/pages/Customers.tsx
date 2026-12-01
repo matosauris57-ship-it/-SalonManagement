@@ -5,7 +5,8 @@
 //   total visits, total spent, days since last visit, recent bookings
 import { useEffect, useState, useCallback } from "react";
 import api from "../api/axios";
-import { getUserRole } from "../auth/authUtils";
+import { can } from "../auth/permissions";
+import { statusEs } from "../i18n/es";
 
 // ── Types ──────────────────────────────────────────────────────────
 
@@ -45,7 +46,7 @@ interface CustomerProfile {
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-ZA", {
+  return new Date(iso).toLocaleDateString("es-ES", {
     day: "numeric", month: "short", year: "numeric",
   });
 }
@@ -64,7 +65,10 @@ const STATUS_CLASS: Record<string, string> = {
 // ── Main component ─────────────────────────────────────────────────
 
 export default function Customers() {
-  const role = getUserRole();
+  const canCreate = can("clientes.crear");
+  const canEdit = can("clientes.editar");
+  const canDelete = can("clientes.eliminar");
+  const canAct = canCreate || canEdit || canDelete;
 
   // List state
   const [customers,       setCustomers]       = useState<Customer[]>([]);
@@ -168,14 +172,14 @@ export default function Customers() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm("Delete this customer? Their booking history will be kept.")) return;
+    if (!confirm("¿Eliminar este cliente? Se conserva el historial de citas.")) return;
     try {
       await api.delete(`/customers/${id}`);
       if (selectedId === id) setSelectedId(null);
       fetchCustomers();
     } catch (err: unknown) {
       const e = err as { response?: { data?: { error?: string } } };
-      alert(e?.response?.data?.error ?? "Delete failed");
+      alert(e?.response?.data?.error ?? "No se pudo eliminar");
     }
   };
 
@@ -206,7 +210,7 @@ export default function Customers() {
       setSearchResults(null);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { error?: string } } };
-      setModalError(e?.response?.data?.error ?? "Operation failed");
+      setModalError(e?.response?.data?.error ?? "No se pudo guardar");
     }
   };
 
@@ -221,7 +225,7 @@ export default function Customers() {
       setEditingNotes(false);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { error?: string } } };
-      alert(e?.response?.data?.error ?? "Could not save notes");
+      alert(e?.response?.data?.error ?? "No se pudieron guardar las notas");
     } finally {
       setNotesSaving(false);
     }
@@ -233,7 +237,7 @@ export default function Customers() {
 
   // ── Render ───────────────────────────────────────────────────────
 
-  if (loading) return <div className="p-6 text-gray-500">Loading customers…</div>;
+  if (loading) return <div className="p-6 text-gray-500">Cargando clientes…</div>;
 
   return (
     <div className="flex h-[calc(100vh-0px)] overflow-hidden">
@@ -243,13 +247,13 @@ export default function Customers() {
 
         {/* Header */}
         <div className="flex items-center justify-between p-6 pb-4">
-          <h1 className="text-2xl font-bold">Customers</h1>
-          {(role === "Owner" || role === "Reception") && (
+          <h1 className="text-2xl font-bold">Clientes</h1>
+          {canCreate && (
             <button
               onClick={openAdd}
               className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 text-sm"
             >
-              Add Customer
+              Añadir cliente
             </button>
           )}
         </div>
@@ -260,23 +264,23 @@ export default function Customers() {
             <input
               type="text"
               className="w-full border p-2 pl-9 rounded text-sm"
-              placeholder="Search by name or phone number…"
+              placeholder="Buscar por nombre o teléfono…"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
             />
             <span className="absolute left-3 top-2.5 text-gray-400 text-sm">🔍</span>
             {searching && (
-              <span className="absolute right-3 top-2.5 text-gray-400 text-xs">Searching…</span>
+              <span className="absolute right-3 top-2.5 text-gray-400 text-xs">Buscando…</span>
             )}
           </div>
           {searchResults !== null && (
             <p className="text-xs text-gray-400 mt-1">
-              {searchResults.length} result{searchResults.length !== 1 ? "s" : ""} for "{searchQuery}"
+              {searchResults.length} {searchResults.length === 1 ? "resultado" : "resultados"} para «{searchQuery}»
               <button
                 className="ml-2 text-blue-500 hover:underline"
                 onClick={() => { setSearchQuery(""); setSearchResults(null); }}
               >
-                Clear
+                Limpiar
               </button>
             </p>
           )}
@@ -287,12 +291,12 @@ export default function Customers() {
           <table className="w-full bg-white rounded shadow text-sm">
             <thead>
               <tr className="bg-gray-100 border-b text-left">
-                <th className="py-3 px-4">Name</th>
-                <th className="py-3 px-4">Phone</th>
+                <th className="py-3 px-4">Nombre</th>
+                <th className="py-3 px-4">Teléfono</th>
                 <th className="py-3 px-4">Email</th>
-                <th className="py-3 px-4">Last Visit</th>
-                {(role === "Owner" || role === "Reception") && (
-                  <th className="py-3 px-4">Actions</th>
+                <th className="py-3 px-4">Última visita</th>
+                {canAct && (
+                  <th className="py-3 px-4">Acciones</th>
                 )}
               </tr>
             </thead>
@@ -311,21 +315,23 @@ export default function Customers() {
                   <td className="py-3 px-4 text-gray-600">{c.phone}</td>
                   <td className="py-3 px-4 text-gray-500">{c.email ?? "—"}</td>
                   <td className="py-3 px-4 text-gray-500">{formatDate(c.lastVisitAt)}</td>
-                  {(role === "Owner" || role === "Reception") && (
+                  {canAct && (
                     <td className="py-3 px-4" onClick={e => e.stopPropagation()}>
                       <div className="flex gap-1">
+                        {canEdit && (
                         <button
                           onClick={() => openEdit(c)}
                           className="bg-blue-500 text-white px-2 py-1 rounded text-xs hover:bg-blue-600"
                         >
-                          Edit
+                          Editar
                         </button>
-                        {role === "Owner" && (
+                        )}
+                        {canDelete && (
                           <button
                             onClick={() => handleDelete(c.id)}
                             className="bg-red-500 text-white px-2 py-1 rounded text-xs hover:bg-red-600"
                           >
-                            Delete
+                            Eliminar
                           </button>
                         )}
                       </div>
@@ -337,8 +343,8 @@ export default function Customers() {
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-gray-400">
                     {searchResults !== null
-                      ? `No customers found matching "${searchQuery}"`
-                      : "No customers yet. Click \"Add Customer\" to get started."}
+                      ? `Ningún cliente coincide con «${searchQuery}»`
+                      : "Aún no hay clientes. Pulsa «Añadir cliente» para empezar."}
                   </td>
                 </tr>
               )}
@@ -353,7 +359,7 @@ export default function Customers() {
 
           {/* Close button */}
           <div className="flex items-center justify-between px-6 py-4 border-b">
-            <h2 className="text-lg font-bold">Customer Profile</h2>
+            <h2 className="text-lg font-bold">Ficha del cliente</h2>
             <button
               onClick={() => setSelectedId(null)}
               className="text-gray-400 hover:text-gray-600 text-xl leading-none"
@@ -363,20 +369,20 @@ export default function Customers() {
           </div>
 
           {profileLoading ? (
-            <div className="p-6 text-gray-400">Loading profile…</div>
+            <div className="p-6 text-gray-400">Cargando ficha…</div>
           ) : profile ? (
             <div className="p-6 space-y-6">
 
               {/* Personal details */}
               <div>
                 <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
-                  Personal Details
+                  Datos personales
                 </h3>
                 <div className="space-y-2 text-sm">
-                  <Row label="Full Name"    value={profile.customer.fullName} />
-                  <Row label="Phone"        value={profile.customer.phone} />
-                  <Row label="Email"        value={profile.customer.email ?? "Not provided"} />
-                  <Row label="Date of Birth"
+                  <Row label="Nombre"       value={profile.customer.fullName} />
+                  <Row label="Teléfono"     value={profile.customer.phone} />
+                  <Row label="Email"        value={profile.customer.email ?? "No indicado"} />
+                  <Row label="Nacimiento"
                        value={formatDate(profile.customer.dateOfBirth)} />
                 </div>
               </div>
@@ -384,22 +390,22 @@ export default function Customers() {
               {/* Stats */}
               <div>
                 <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
-                  Visit Summary
+                  Resumen de visitas
                 </h3>
                 <div className="grid grid-cols-3 gap-3">
                   <StatBox
-                    label="Total Visits"
+                    label="Visitas"
                     value={profile.totalVisits}
                     color="bg-blue-50 text-blue-700"
                   />
                   <StatBox
-                    label="Total Spent"
+                    label="Gastado"
                     value={formatCurrency(profile.totalSpent)}
                     color="bg-green-50 text-green-700"
                   />
                   <StatBox
-                    label="Days Since Visit"
-                    value={profile.daysSinceLastVisit ?? "Never"}
+                    label="Días desde la visita"
+                    value={profile.daysSinceLastVisit ?? "Nunca"}
                     color={
                       profile.daysSinceLastVisit === null
                         ? "bg-gray-50 text-gray-500"
@@ -412,7 +418,7 @@ export default function Customers() {
                 {profile.daysSinceLastVisit !== null &&
                  profile.daysSinceLastVisit > 90 && (
                   <p className="mt-2 text-xs text-red-500 font-medium">
-                    ⚠ Lapsed customer — last visit was over 90 days ago
+                    Cliente inactivo: la última visita fue hace más de 90 días
                   </p>
                 )}
               </div>
@@ -421,9 +427,9 @@ export default function Customers() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                    Notes / Allergies / Formulas
+                    Notas, alergias y fórmulas
                   </h3>
-                  {!editingNotes && (role === "Owner" || role === "Reception") && (
+                  {!editingNotes && canEdit && (
                     <button
                       onClick={() => {
                         setNotesValue(profile.customer.notes ?? "");
@@ -431,7 +437,7 @@ export default function Customers() {
                       }}
                       className="text-xs text-blue-500 hover:underline"
                     >
-                      Edit
+                      Editar
                     </button>
                   )}
                 </div>
@@ -443,7 +449,7 @@ export default function Customers() {
                       rows={4}
                       value={notesValue}
                       onChange={e => setNotesValue(e.target.value)}
-                      placeholder="Allergies, colour formulas, preferences…"
+                      placeholder="Alergias, fórmulas de color, preferencias…"
                     />
                     <div className="flex gap-2">
                       <button
@@ -451,13 +457,13 @@ export default function Customers() {
                         disabled={notesSaving}
                         className="bg-green-600 text-white px-3 py-1.5 rounded text-xs hover:bg-green-700 disabled:opacity-60"
                       >
-                        {notesSaving ? "Saving…" : "Save Notes"}
+                        {notesSaving ? "Guardando…" : "Guardar notas"}
                       </button>
                       <button
                         onClick={() => setEditingNotes(false)}
                         className="bg-gray-200 px-3 py-1.5 rounded text-xs hover:bg-gray-300"
                       >
-                        Cancel
+                        Cancelar
                       </button>
                     </div>
                   </div>
@@ -467,7 +473,7 @@ export default function Customers() {
                       ? "bg-amber-50 text-gray-700 border border-amber-200"
                       : "text-gray-400 italic"
                   }`}>
-                    {profile.customer.notes ?? "No notes recorded."}
+                    {profile.customer.notes ?? "Sin notas."}
                   </p>
                 )}
               </div>
@@ -475,10 +481,10 @@ export default function Customers() {
               {/* Recent bookings */}
               <div>
                 <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
-                  Recent Bookings
+                  Citas recientes
                 </h3>
                 {profile.recentBookings.length === 0 ? (
-                  <p className="text-sm text-gray-400 italic">No bookings yet.</p>
+                  <p className="text-sm text-gray-400 italic">Aún no hay citas.</p>
                 ) : (
                   <div className="space-y-2">
                     {profile.recentBookings.map(b => (
@@ -501,7 +507,7 @@ export default function Customers() {
                           <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                             STATUS_CLASS[b.status] ?? "bg-gray-100 text-gray-500"
                           }`}>
-                            {b.status}
+                            {statusEs(b.status)}
                           </span>
                         </div>
                       </div>
@@ -520,7 +526,7 @@ export default function Customers() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-[460px] shadow-xl max-h-[90vh] overflow-y-auto">
             <h2 className="text-xl font-bold mb-4">
-              {editingId ? "Edit Customer" : "Add Customer"}
+              {editingId ? "Editar cliente" : "Añadir cliente"}
             </h2>
 
             {modalError && (
@@ -532,7 +538,7 @@ export default function Customers() {
             <form onSubmit={handleSubmit} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium mb-1">First Name *</label>
+                  <label className="block text-sm font-medium mb-1">Nombre *</label>
                   <input
                     className="w-full border p-2 rounded text-sm"
                     value={form.firstName}
@@ -541,7 +547,7 @@ export default function Customers() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Last Name *</label>
+                  <label className="block text-sm font-medium mb-1">Apellidos *</label>
                   <input
                     className="w-full border p-2 rounded text-sm"
                     value={form.lastName}
@@ -553,7 +559,7 @@ export default function Customers() {
 
               <div>
                 <label className="block text-sm font-medium mb-1">
-                  Phone * <span className="font-normal text-gray-400">(primary lookup)</span>
+                  Teléfono * <span className="font-normal text-gray-400">(búsqueda principal)</span>
                 </label>
                 <input
                   className="w-full border p-2 rounded text-sm"
@@ -566,7 +572,7 @@ export default function Customers() {
 
               <div>
                 <label className="block text-sm font-medium mb-1">
-                  Email <span className="font-normal text-gray-400">(optional)</span>
+                  Email <span className="font-normal text-gray-400">(opcional)</span>
                 </label>
                 <input
                   type="email"
@@ -578,7 +584,7 @@ export default function Customers() {
 
               <div>
                 <label className="block text-sm font-medium mb-1">
-                  Date of Birth <span className="font-normal text-gray-400">(optional)</span>
+                  Fecha de nacimiento <span className="font-normal text-gray-400">(opcional)</span>
                 </label>
                 <input
                   type="date"
@@ -590,13 +596,13 @@ export default function Customers() {
 
               <div>
                 <label className="block text-sm font-medium mb-1">
-                  Notes / Allergies <span className="font-normal text-gray-400">(optional)</span>
+                  Notas y alergias <span className="font-normal text-gray-400">(opcional)</span>
                 </label>
                 <textarea
                   className="w-full border p-2 rounded text-sm"
                   rows={3}
                   value={form.notes}
-                  placeholder="Allergies, colour formulas, preferences…"
+                  placeholder="Alergias, fórmulas de color, preferencias…"
                   onChange={e => setForm({ ...form, notes: e.target.value })}
                 />
               </div>
@@ -607,13 +613,13 @@ export default function Customers() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-sm"
                 >
-                  Cancel
+                  Cancelar
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded bg-green-600 text-white hover:bg-green-700 text-sm"
                 >
-                  {editingId ? "Update" : "Add Customer"}
+                  {editingId ? "Actualizar" : "Añadir cliente"}
                 </button>
               </div>
             </form>

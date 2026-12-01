@@ -3,7 +3,8 @@
 // All roles: View list.
 import { useEffect, useState } from "react";
 import api from "../api/axios";
-import { getUserRole } from "../auth/authUtils";
+import { can } from "../auth/permissions";
+import { statusEs } from "../i18n/es";
 
 interface Service {
   id: number;
@@ -15,7 +16,10 @@ interface Service {
 }
 
 export default function Services() {
-  const role = getUserRole();
+  const canCreate = can("servicios.crear");
+  const canEdit = can("servicios.editar");
+  const canDelete = can("servicios.eliminar");
+  const canAct = canEdit || canDelete;
 
   const [services,  setServices]  = useState<Service[]>([]);
   const [loading,   setLoading]   = useState(true);
@@ -64,13 +68,13 @@ export default function Services() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm("Delete this service? It will be hidden but historical bookings are kept.")) return;
+    if (!confirm("¿Eliminar este servicio? Se ocultará, pero se conservan las citas anteriores.")) return;
     try {
       await api.delete(`/services/${id}`);
       fetchServices();
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { error?: string } } };
-      alert(axiosErr?.response?.data?.error ?? "Delete failed");
+      alert(axiosErr?.response?.data?.error ?? "No se pudo eliminar");
     }
   };
 
@@ -93,22 +97,22 @@ export default function Services() {
       fetchServices();
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { error?: string } } };
-      setError(axiosErr?.response?.data?.error ?? "Operation failed");
+      setError(axiosErr?.response?.data?.error ?? "No se pudo guardar");
     }
   };
 
-  if (loading) return <div className="p-6 text-gray-500">Loading services…</div>;
+  if (loading) return <div className="p-6 text-gray-500">Cargando servicios…</div>;
 
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Services</h1>
-        {(role === "Owner" || role === "Reception") && (
+        <h1 className="text-2xl font-bold">Servicios</h1>
+        {canCreate && (
           <button
             onClick={openAdd}
             className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
           >
-            Add Service
+            Añadir servicio
           </button>
         )}
       </div>
@@ -116,11 +120,11 @@ export default function Services() {
       <table className="w-full bg-white rounded shadow">
         <thead>
           <tr className="bg-gray-100 border-b text-left">
-            <th className="py-3 px-4">Name</th>
-            <th className="py-3 px-4">Duration</th>
-            <th className="py-3 px-4">Price</th>
-            <th className="py-3 px-4">Status</th>
-            {role === "Owner" && <th className="py-3 px-4">Actions</th>}
+            <th className="py-3 px-4">Nombre</th>
+            <th className="py-3 px-4">Duración</th>
+            <th className="py-3 px-4">Precio</th>
+            <th className="py-3 px-4">Estado</th>
+            {canAct && <th className="py-3 px-4">Acciones</th>}
           </tr>
         </thead>
         <tbody>
@@ -135,23 +139,27 @@ export default function Services() {
                     ? "bg-green-100 text-green-700"
                     : "bg-gray-100 text-gray-500"
                 }`}>
-                  {s.status}
+                  {statusEs(s.status)}
                 </span>
               </td>
-              {role === "Owner" && (
+              {canAct && (
                 <td className="py-3 px-4 space-x-2">
+                  {canEdit && (
                   <button
                     onClick={() => openEdit(s)}
                     className="bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600"
                   >
-                    Edit
+                    Editar
                   </button>
+                  )}
+                  {canDelete && (
                   <button
                     onClick={() => handleDelete(s.id)}
                     className="bg-red-500 text-white px-3 py-1 rounded text-sm hover:bg-red-600"
                   >
-                    Delete
+                    Eliminar
                   </button>
+                  )}
                 </td>
               )}
             </tr>
@@ -159,7 +167,7 @@ export default function Services() {
           {services.length === 0 && (
             <tr>
               <td colSpan={5} className="py-8 text-center text-gray-400 text-sm">
-                No services yet. Click "Add Service" to create one.
+                Aún no hay servicios. Pulsa «Añadir servicio» para crear uno.
               </td>
             </tr>
           )}
@@ -171,7 +179,7 @@ export default function Services() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-[420px] shadow-xl">
             <h2 className="text-xl font-bold mb-4">
-              {editingId ? "Edit Service" : "Add Service"}
+              {editingId ? "Editar servicio" : "Añadir servicio"}
             </h2>
 
             {error && (
@@ -182,7 +190,7 @@ export default function Services() {
 
             <form onSubmit={handleSubmit} className="space-y-3">
               <div>
-                <label className="block text-sm font-medium mb-1">Name *</label>
+                <label className="block text-sm font-medium mb-1">Nombre *</label>
                 <input
                   className="w-full border p-2 rounded"
                   value={form.name}
@@ -192,7 +200,7 @@ export default function Services() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Description</label>
+                <label className="block text-sm font-medium mb-1">Descripción</label>
                 <textarea
                   className="w-full border p-2 rounded text-sm"
                   rows={2}
@@ -203,7 +211,7 @@ export default function Services() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Duration (mins) *</label>
+                  <label className="block text-sm font-medium mb-1">Duración (min) *</label>
                   <input
                     type="number"
                     min={5}
@@ -214,7 +222,7 @@ export default function Services() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Price (R) *</label>
+                  <label className="block text-sm font-medium mb-1">Precio (R) *</label>
                   <input
                     type="number"
                     min={0}
@@ -229,14 +237,14 @@ export default function Services() {
 
               {editingId && (
                 <div>
-                  <label className="block text-sm font-medium mb-1">Status</label>
+                  <label className="block text-sm font-medium mb-1">Estado</label>
                   <select
                     className="w-full border p-2 rounded"
                     value={form.status}
                     onChange={e => setForm({ ...form, status: e.target.value })}
                   >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
+                    <option value="Active">Activo</option>
+                    <option value="Inactive">Inactivo</option>
                   </select>
                 </div>
               )}
@@ -247,13 +255,13 @@ export default function Services() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-sm"
                 >
-                  Cancel
+                  Cancelar
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded bg-green-600 text-white hover:bg-green-700 text-sm"
                 >
-                  {editingId ? "Update" : "Add Service"}
+                  {editingId ? "Actualizar" : "Añadir servicio"}
                 </button>
               </div>
             </form>

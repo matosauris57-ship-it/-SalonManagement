@@ -16,6 +16,10 @@ import ChangePassword     from "./pages/ChangePassword";
 import CommissionSettings from "./pages/CommissionSettings";
 import CommissionEarnings from "./pages/CommissionEarnings";
 import Inventory from "./pages/Inventory";
+import SalonHours from "./pages/SalonHours";
+import SettingsHome, { RequirePermission, SettingsLayout } from "./pages/Settings";
+import EmailTemplates from "./pages/EmailTemplates";
+import SmtpSettingsPage from "./pages/SmtpSettings";
 
 export default function App() {
   return (
@@ -38,77 +42,76 @@ export default function App() {
 
         {/* Dashboard — all roles */}
         <Route path="/dashboard" element={
-          <RequireAuth>
+          <RequireAuth permission="dashboard.ver">
             <DashboardLayout><Dashboard /></DashboardLayout>
           </RequireAuth>
         } />
 
-        {/* Calendar — all roles */}
         <Route path="/calendar" element={
-          <RequireAuth>
+          <RequireAuth permission="agenda.ver">
             <DashboardLayout><Calendar /></DashboardLayout>
           </RequireAuth>
         } />
 
-        {/* Bookings — all roles */}
         <Route path="/bookings" element={
-          <RequireAuth>
+          <RequireAuth permission="citas.ver">
             <DashboardLayout><Bookings /></DashboardLayout>
           </RequireAuth>
         } />
 
-        {/* Customers — Owner + Reception */}
         <Route path="/customers" element={
-          <RequireAuth allowedRoles={["Owner", "Reception"]}>
+          <RequireAuth permission="clientes.ver">
             <DashboardLayout><Customers /></DashboardLayout>
           </RequireAuth>
         } />
 
-        {/* Services — Owner + Reception */}
         <Route path="/services" element={
-          <RequireAuth allowedRoles={["Owner", "Reception"]}>
+          <RequireAuth permission="servicios.ver">
             <DashboardLayout><Services /></DashboardLayout>
           </RequireAuth>
         } />
 
-        {/* Staff — Owner + Reception */}
         <Route path="/staff" element={
-          <RequireAuth allowedRoles={["Owner", "Reception"]}>
+          <RequireAuth permission="profesionales.ver">
             <DashboardLayout><Staff /></DashboardLayout>
           </RequireAuth>
         } />
 
-        {/* Sales — Owner only */}
         <Route path="/sales" element={
-          <RequireAuth allowedRoles={["Owner"]}>
+          <RequireAuth permission="ventas.ver">
             <DashboardLayout><Sales /></DashboardLayout>
           </RequireAuth>
         } />
 
-        {/* Inventory — Owner + Reception (Glowbook retail map) */}
         <Route path="/inventory" element={
-          <RequireAuth allowedRoles={["Owner", "Reception"]}>
+          <RequireAuth permission="productos.ver">
             <DashboardLayout><Inventory /></DashboardLayout>
           </RequireAuth>
         } />
 
-        {/* Users — Owner only */}
-        <Route path="/users" element={
-          <RequireAuth allowedRoles={["Owner"]}>
-            <DashboardLayout><Users /></DashboardLayout>
-          </RequireAuth>
-        } />
+        <Route
+          path="/configuracion"
+          element={
+            <RequireAuth permissionAny={["horario.ver", "cuentas.ver", "pagos.ver", "correos.ver"]}>
+              <DashboardLayout><SettingsLayout /></DashboardLayout>
+            </RequireAuth>
+          }
+        >
+          <Route index element={<SettingsHome />} />
+          <Route path="horario" element={<RequirePermission permission="horario.ver"><SalonHours /></RequirePermission>} />
+          <Route path="roles" element={<RequirePermission permission="cuentas.ver"><Users /></RequirePermission>} />
+          <Route path="comisiones" element={<RequirePermission permission="pagos.ver"><CommissionSettings /></RequirePermission>} />
+          <Route path="correos" element={<RequirePermission permission="correos.ver"><EmailTemplates /></RequirePermission>} />
+          <Route path="smtp" element={<RequirePermission permission="correos.ver"><SmtpSettingsPage /></RequirePermission>} />
+        </Route>
 
-        {/* Commission Settings — Owner only */}
-        <Route path="/commissions/settings" element={
-          <RequireAuth allowedRoles={["Owner"]}>
-            <DashboardLayout><CommissionSettings /></DashboardLayout>
-          </RequireAuth>
-        } />
+        <Route path="/horario" element={<Navigate to="/configuracion/horario" replace />} />
+        <Route path="/users" element={<Navigate to="/configuracion/roles" replace />} />
+        <Route path="/commissions/settings" element={<Navigate to="/configuracion/comisiones" replace />} />
 
         {/* Commission Earnings — Owner only */}
         <Route path="/commissions/earnings" element={
-          <RequireAuth allowedRoles={["Owner"]}>
+          <RequireAuth permission="pagos.ver">
             <DashboardLayout><CommissionEarnings /></DashboardLayout>
           </RequireAuth>
         } />

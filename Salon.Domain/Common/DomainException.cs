@@ -6,5 +6,15 @@
 /// </summary>
 public class DomainException : Exception
 {
+    /// <summary>
+    /// Texto listo para mostrar en pantalla. Si es null, la API traduce <see cref="Exception.Message"/>.
+    /// </summary>
+    public string? UserMessage { get; }
+
     public DomainException(string message) : base(message) { }
+
+    public DomainException(string message, string userMessage) : base(message)
+    {
+        UserMessage = userMessage;
+    }
 }

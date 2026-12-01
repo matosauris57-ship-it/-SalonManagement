@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import api from "../api/axios";
 import { commissionService } from "../api/commissionService";
 import type { CommissionRuleDto } from "../api/commissionService";
+import { jobEs } from "../i18n/es";
 
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -24,9 +25,9 @@ interface TierRow {
 // ── Helpers ────────────────────────────────────────────────────────
 
 const TYPE_LABELS: Record<CommissionType, string> = {
-  Percentage: "Percentage %",
-  Fixed:      "Fixed Amount",
-  Tiered:     "Tiered %",
+  Percentage: "Porcentaje %",
+  Fixed:      "Importe fijo",
+  Tiered:     "Por tramos %",
 };
 
 const TYPE_COLORS: Record<string, string> = {
@@ -90,17 +91,17 @@ export default function CommissionSettings() {
     rules.find(r => r.staffId === staffId);
 
   const ruleDescription = (rule: CommissionRuleDto | undefined): string => {
-    if (!rule) return "No rule set";
-    if (rule.type === "Percentage") return `${rule.rateOrAmount}% per payment`;
-    if (rule.type === "Fixed")      return `R${rule.rateOrAmount.toFixed(2)} per service`;
+    if (!rule) return "Sin regla";
+    if (rule.type === "Percentage") return `${rule.rateOrAmount}% por pago`;
+    if (rule.type === "Fixed")      return `R${rule.rateOrAmount.toFixed(2)} por servicio`;
     if (rule.type === "Tiered") {
       const tiers = rule.tiers
         .sort((a, b) => a.minServices - b.minServices)
         .map(t => `${t.percentage}%`)
         .join(" / ");
-      return `Tiered: ${tiers}`;
+      return `Tramos: ${tiers}`;
     }
-    return "Unknown";
+    return "Desconocido";
   };
 
   // ── Modal open ───────────────────────────────────────────────────
@@ -159,15 +160,15 @@ export default function CommissionSettings() {
 
     try {
       if (selectedType !== "Tiered" && (rateOrAmount <= 0)) {
-        setError("Rate or amount must be greater than zero.");
+        setError("El porcentaje o el importe debe ser mayor que cero.");
         return;
       }
       if (selectedType === "Percentage" && rateOrAmount > 100) {
-        setError("Percentage cannot exceed 100.");
+        setError("El porcentaje no puede pasar de 100.");
         return;
       }
       if (selectedType === "Tiered" && tiers.some(t => t.percentage <= 0)) {
-        setError("All tier percentages must be greater than zero.");
+        setError("Todos los porcentajes de los tramos deben ser mayores que cero.");
         return;
       }
 
@@ -181,7 +182,7 @@ export default function CommissionSettings() {
       fetchAll();
     } catch (err: unknown) {
       const e = err as { response?: { data?: { error?: string } } };
-      setError(e?.response?.data?.error ?? "Failed to save commission rule.");
+      setError(e?.response?.data?.error ?? "No se pudo guardar la regla.");
     } finally {
       setSaving(false);
     }
@@ -189,38 +190,38 @@ export default function CommissionSettings() {
 
   // ── Render ───────────────────────────────────────────────────────
 
-  if (loading) return <div className="p-6 text-gray-500">Loading commission settings…</div>;
+  if (loading) return <div className="p-6 text-gray-500">Cargando comisiones…</div>;
 
   return (
     <div className="p-6 space-y-6">
 
       {/* ── Header ─────────────────────────────────────────────── */}
       <div>
-        <h1 className="text-2xl font-bold">Commission Settings</h1>
+        <h1 className="text-2xl font-bold">Comisiones</h1>
         <p className="text-sm text-gray-500 mt-1">
-          Configure how each staff member earns commission on payments.
-          Changes apply to new payments only — historical commissions are not affected.
+          Cómo cobra cada profesional por los pagos.
+          Los cambios valen solo para pagos nuevos. Lo ya calculado no se toca.
         </p>
       </div>
 
       {/* ── Strategy legend ─────────────────────────────────────── */}
       <div className="grid grid-cols-3 gap-4">
         <div className="bg-blue-50 border border-blue-100 rounded-lg p-4">
-          <p className="text-sm font-semibold text-blue-700">Percentage</p>
+          <p className="text-sm font-semibold text-blue-700">Porcentaje</p>
           <p className="text-xs text-blue-600 mt-1">
-            Staff earns a fixed % of every payment. Example: 40% of R280 = R112.
+            Un % fijo de cada pago. Ejemplo: 40% de R280 = R112.
           </p>
         </div>
         <div className="bg-green-50 border border-green-100 rounded-lg p-4">
-          <p className="text-sm font-semibold text-green-700">Fixed Amount</p>
+          <p className="text-sm font-semibold text-green-700">Importe fijo</p>
           <p className="text-xs text-green-600 mt-1">
-            Staff earns a flat amount per service regardless of price. Example: R80 per payment.
+            Una cantidad fija por servicio, sin importar el precio. Ejemplo: R80 por pago.
           </p>
         </div>
         <div className="bg-purple-50 border border-purple-100 rounded-lg p-4">
-          <p className="text-sm font-semibold text-purple-700">Tiered</p>
+          <p className="text-sm font-semibold text-purple-700">Por tramos</p>
           <p className="text-xs text-purple-600 mt-1">
-            Percentage increases with monthly performance. Resets on the 1st of each month.
+            El porcentaje sube con el rendimiento del mes. Se reinicia el día 1.
           </p>
         </div>
       </div>
@@ -230,11 +231,11 @@ export default function CommissionSettings() {
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-gray-100 border-b text-left">
-              <th className="py-3 px-4">Staff Member</th>
-              <th className="py-3 px-4">Job Role</th>
-              <th className="py-3 px-4">Strategy</th>
-              <th className="py-3 px-4">Rate / Tiers</th>
-              <th className="py-3 px-4">Action</th>
+              <th className="py-3 px-4">Profesional</th>
+              <th className="py-3 px-4">Puesto</th>
+              <th className="py-3 px-4">Tipo</th>
+              <th className="py-3 px-4">Tasa / tramos</th>
+              <th className="py-3 px-4">Acción</th>
             </tr>
           </thead>
           <tbody>
@@ -245,12 +246,12 @@ export default function CommissionSettings() {
                   <td className="py-3 px-4 font-medium text-gray-800">
                     {member.fullName}
                   </td>
-                  <td className="py-3 px-4 text-gray-500">{member.role}</td>
+                  <td className="py-3 px-4 text-gray-500">{jobEs(member.role)}</td>
                   <td className="py-3 px-4">
                     <span className={`text-xs px-2 py-1 rounded-full font-medium ${
                       TYPE_COLORS[rule?.type ?? "None"]
                     }`}>
-                      {rule?.type ?? "Not set"}
+                      {rule ? TYPE_LABELS[rule.type as CommissionType] ?? rule.type : "Sin definir"}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-gray-600 text-xs">
@@ -265,7 +266,7 @@ export default function CommissionSettings() {
                           : "bg-teal-500 text-white hover:bg-teal-600"
                       }`}
                     >
-                      {rule ? "Edit Rule" : "Set Rule"}
+                      {rule ? "Editar" : "Definir"}
                     </button>
                   </td>
                 </tr>
@@ -274,7 +275,7 @@ export default function CommissionSettings() {
             {staff.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-8 text-center text-gray-400">
-                  No active staff members found.
+                  No hay profesionales activos.
                 </td>
               </tr>
             )}
@@ -287,9 +288,9 @@ export default function CommissionSettings() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-[500px] shadow-xl max-h-[90vh] overflow-y-auto">
 
-            <h2 className="text-xl font-bold mb-1">Commission Rule</h2>
+            <h2 className="text-xl font-bold mb-1">Regla de comisión</h2>
             <p className="text-sm text-gray-500 mb-5">
-              {editingStaff.fullName} — {editingStaff.role}
+              {editingStaff.fullName} — {jobEs(editingStaff.role)}
             </p>
 
             {error && (
@@ -300,7 +301,7 @@ export default function CommissionSettings() {
 
             {/* Strategy selector */}
             <div className="mb-5">
-              <label className="block text-sm font-medium mb-2">Commission Strategy</label>
+              <label className="block text-sm font-medium mb-2">Tipo de comisión</label>
               <div className="grid grid-cols-3 gap-2">
                 {(["Percentage", "Fixed", "Tiered"] as CommissionType[]).map(type => (
                   <button
@@ -323,7 +324,7 @@ export default function CommissionSettings() {
             {selectedType === "Percentage" && (
               <div className="mb-5">
                 <label className="block text-sm font-medium mb-1">
-                  Commission Percentage
+                  Porcentaje
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -338,7 +339,7 @@ export default function CommissionSettings() {
                   <span className="text-gray-500 text-sm">%</span>
                 </div>
                 <p className="text-xs text-gray-400 mt-1">
-                  Example: 40% of R280 payment = R112 commission
+                  Ejemplo: 40% de un pago de R280 = R112
                 </p>
               </div>
             )}
@@ -347,7 +348,7 @@ export default function CommissionSettings() {
             {selectedType === "Fixed" && (
               <div className="mb-5">
                 <label className="block text-sm font-medium mb-1">
-                  Fixed Amount per Payment
+                  Importe fijo por pago
                 </label>
                 <div className="flex items-center gap-2">
                   <span className="text-gray-500 text-sm">R</span>
@@ -361,7 +362,7 @@ export default function CommissionSettings() {
                   />
                 </div>
                 <p className="text-xs text-gray-400 mt-1">
-                  Staff earns this amount for every payment recorded, regardless of size.
+                  Esta cantidad se cobra en cada pago, sea cual sea el importe.
                 </p>
               </div>
             )}
@@ -371,21 +372,21 @@ export default function CommissionSettings() {
               <div className="mb-5">
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-sm font-medium">
-                    Tiers (monthly completed services)
+                    Tramos (servicios completados al mes)
                   </label>
                   <button
                     type="button"
                     onClick={addTier}
                     className="text-xs text-teal-600 hover:text-teal-700 underline"
                   >
-                    + Add tier
+                    + Añadir tramo
                   </button>
                 </div>
                 <div className="space-y-2">
                   {tiers.map((tier, index) => (
                     <div key={index} className="flex items-center gap-2 bg-gray-50 rounded p-2">
                       <div className="flex items-center gap-1">
-                        <span className="text-xs text-gray-400">From</span>
+                        <span className="text-xs text-gray-400">Desde</span>
                         <input
                           type="number"
                           min={0}
@@ -395,7 +396,7 @@ export default function CommissionSettings() {
                         />
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className="text-xs text-gray-400">to</span>
+                        <span className="text-xs text-gray-400">hasta</span>
                         <input
                           type="number"
                           min={0}
@@ -431,7 +432,7 @@ export default function CommissionSettings() {
                   ))}
                 </div>
                 <p className="text-xs text-gray-400 mt-2">
-                  Leave the last tier's max blank (∞) for unlimited. Tiers reset on the 1st of each month.
+                  Deja vacío el máximo del último tramo (∞) si no tiene tope. Los tramos se reinician el día 1.
                 </p>
               </div>
             )}
@@ -443,7 +444,7 @@ export default function CommissionSettings() {
                 onClick={() => setModalOpen(false)}
                 className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-sm"
               >
-                Cancel
+                Cancelar
               </button>
               <button
                 type="button"
@@ -451,7 +452,7 @@ export default function CommissionSettings() {
                 disabled={saving}
                 className="px-4 py-2 rounded bg-teal-600 text-white hover:bg-teal-700 text-sm disabled:opacity-50"
               >
-                {saving ? "Saving…" : "Save Rule"}
+                {saving ? "Guardando…" : "Guardar"}
               </button>
             </div>
           </div>

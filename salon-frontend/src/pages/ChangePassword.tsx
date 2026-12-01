@@ -20,15 +20,15 @@ export default function ChangePassword() {
     setError(null);
 
     if (newPassword.length < 8) {
-      setError("New password must be at least 8 characters.");
+      setError("La nueva contraseña debe tener al menos 8 caracteres.");
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError("New passwords do not match.");
+      setError("Las contraseñas nuevas no coinciden.");
       return;
     }
     if (newPassword === currentPassword) {
-      setError("New password must be different from your current password.");
+      setError("La nueva contraseña debe ser distinta de la actual.");
       return;
     }
 
@@ -50,7 +50,7 @@ export default function ChangePassword() {
       navigate("/dashboard");
     } catch (err: unknown) {
       const e = err as { response?: { data?: { error?: string } } };
-      setError(e?.response?.data?.error ?? "Password change failed. Please try again.");
+      setError(e?.response?.data?.error ?? "No se pudo cambiar la contraseña. Inténtalo de nuevo.");
     } finally {
       setLoading(false);
     }
@@ -62,18 +62,17 @@ export default function ChangePassword() {
 
         {/* Header */}
         <div className="mb-6">
-          <h1 className="text-2xl font-bold">Set Your Password</h1>
+          <h1 className="text-2xl font-bold">Elige tu contraseña</h1>
           <p className="text-sm text-gray-500 mt-1">
-            You're logged in as <strong>{email}</strong>.
+            Has entrado como <strong>{email}</strong>.
             <br />
-            You must set a new password before continuing.
+            Debes elegir una contraseña nueva antes de continuar.
           </p>
         </div>
 
-        {/* Info banner */}
         <div className="bg-blue-50 border border-blue-200 rounded px-3 py-2 mb-5 text-sm text-blue-700">
-          Your current password is the temporary one given to you by the salon owner.
-          Choose something only you know.
+          La contraseña actual es la temporal que te dio el dueño del salón.
+          Elige una que solo tú conozcas.
         </div>
 
         {error && (
@@ -85,7 +84,7 @@ export default function ChangePassword() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium mb-1">
-              Current (Temporary) Password *
+              Contraseña actual (temporal) *
             </label>
             <input
               type="password"
@@ -99,7 +98,7 @@ export default function ChangePassword() {
 
           <div>
             <label className="block text-sm font-medium mb-1">
-              New Password * <span className="font-normal text-gray-400">(min 8 characters)</span>
+              Contraseña nueva * <span className="font-normal text-gray-400">(mín. 8 caracteres)</span>
             </label>
             <input
               type="password"
@@ -126,7 +125,7 @@ export default function ChangePassword() {
                   />
                 ))}
                 <span className="text-xs text-gray-400 ml-1">
-                  {["", "Weak", "Fair", "Good", "Strong"][passwordStrength(newPassword)]}
+                  {["", "Débil", "Regular", "Buena", "Fuerte"][passwordStrength(newPassword)]}
                 </span>
               </div>
             )}
@@ -134,7 +133,7 @@ export default function ChangePassword() {
 
           <div>
             <label className="block text-sm font-medium mb-1">
-              Confirm New Password *
+              Confirmar contraseña *
             </label>
             <input
               type="password"
@@ -145,7 +144,7 @@ export default function ChangePassword() {
               required
             />
             {confirmPassword && newPassword !== confirmPassword && (
-              <p className="text-xs text-red-500 mt-1">Passwords do not match.</p>
+              <p className="text-xs text-red-500 mt-1">Las contraseñas no coinciden.</p>
             )}
           </div>
 
@@ -154,7 +153,7 @@ export default function ChangePassword() {
             disabled={loading}
             className="w-full bg-black text-white py-2 rounded hover:bg-gray-800 disabled:opacity-60 text-sm mt-2"
           >
-            {loading ? "Saving…" : "Set New Password & Continue"}
+            {loading ? "Guardando…" : "Guardar y continuar"}
           </button>
         </form>
 
@@ -165,7 +164,7 @@ export default function ChangePassword() {
           }}
           className="w-full mt-3 text-sm text-gray-400 hover:text-gray-600"
         >
-          Log out instead
+          Cerrar sesión
         </button>
       </div>
     </div>

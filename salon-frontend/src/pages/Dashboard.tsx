@@ -6,7 +6,8 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import api from "../api/axios";
-import { getUserRole } from "../auth/authUtils";
+import { can } from "../auth/permissions";
+import { dayEs, statusEs } from "../i18n/es";
 
 // ── Types ──────────────────────────────────────────────────────────
 
@@ -65,7 +66,7 @@ const LINE_COLOR  = "#22c55e";
 const fmtCurrency = (v: number) => `R ${v.toFixed(0)}`;
 const fmtDate     = (d: string) => {
   const date = new Date(d);
-  return `${date.getDate()} ${date.toLocaleString("en-ZA", { month: "short" })}`;
+  return `${date.getDate()} ${date.toLocaleString("es-ES", { month: "short" })}`;
 };
 
 // ── Custom tooltip for line chart ──────────────────────────────────
@@ -87,7 +88,7 @@ function RevenueTooltip({ active, payload, label }: {
 // ── Main component ─────────────────────────────────────────────────
 
 export default function Dashboard() {
-  const role = getUserRole();
+  const seeReports = can("informes.ver");
 
   // Date range — default last 30 days
   const today   = new Date();
@@ -107,12 +108,12 @@ export default function Dashboard() {
   });
 
   useEffect(() => {
-    if (role === "Owner") {
+    if (seeReports) {
       fetchAnalytics();
     } else {
       fetchSimpleStats();
     }
-  }, [fromDate, toDate, role]);
+  }, [fromDate, toDate, seeReports]);
 
   const fetchAnalytics = async () => {
     setLoading(true);
@@ -123,7 +124,7 @@ export default function Dashboard() {
       });
       setAnalytics(res.data);
     } catch {
-      setError("Could not load analytics. Make sure the API is running.");
+      setError("No se pudieron cargar los datos. Comprueba que la API esté en marcha.");
     } finally {
       setLoading(false);
     }
@@ -147,13 +148,13 @@ export default function Dashboard() {
 
   // ── Non-owner view ─────────────────────────────────────────────
 
-  if (role !== "Owner") {
+  if (!seeReports) {
     return (
       <div className="p-6">
         <h1 className="text-2xl font-bold mb-6">Dashboard</h1>
         <div className="grid grid-cols-2 gap-4 max-w-sm">
-          <StatCard label="Bookings Today" value={simpleStats.bookingsToday} color="bg-blue-600" />
-          <StatCard label="Upcoming"       value={simpleStats.upcoming}      color="bg-purple-600" />
+          <StatCard label="Citas de hoy" value={simpleStats.bookingsToday} color="bg-blue-600" />
+          <StatCard label="Próximas"    value={simpleStats.upcoming}      color="bg-purple-600" />
         </div>
       </div>
     );
@@ -164,14 +165,14 @@ export default function Dashboard() {
   if (loading) return (
     <div className="p-6 flex items-center gap-3 text-gray-500">
       <div className="w-5 h-5 border-2 border-gray-300 border-t-gray-700 rounded-full animate-spin" />
-      Loading analytics…
+      Cargando datos…
     </div>
   );
 
   if (error || !analytics) return (
     <div className="p-6">
       <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
-        {error ?? "No data available."}
+        {error ?? "No hay datos."}
       </div>
     </div>
   );
@@ -187,10 +188,10 @@ export default function Dashboard() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold">Dashboard</h1>
-          <p className="text-sm text-gray-500">Analytics for your salon</p>
+          <p className="text-sm text-gray-500">Resumen del salón</p>
         </div>
         <div className="flex items-center gap-2 bg-white border rounded-lg px-3 py-2">
-          <span className="text-sm text-gray-500">From</span>
+          <span className="text-sm text-gray-500">Desde</span>
           <input
             type="date"
             className="text-sm border-0 outline-none"
@@ -209,18 +210,18 @@ export default function Dashboard() {
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <StatCard label="Total Revenue"    value={`R ${summary.totalRevenue.toFixed(0)}`}     color="bg-green-600" />
-        <StatCard label="Net Avg / Booking" value={`R ${summary.avgBookingValue.toFixed(0)}`} color="bg-blue-600" />
-        <StatCard label="Total Bookings"   value={summary.totalBookings}                       color="bg-purple-600" />
-        <StatCard label="Completed"        value={summary.completedBookings}                   color="bg-gray-800" />
-        <StatCard label="New Customers"    value={summary.newCustomers}                        color="bg-amber-500" />
+        <StatCard label="Ingresos"         value={`R ${summary.totalRevenue.toFixed(0)}`}     color="bg-green-600" />
+        <StatCard label="Promedio / cita"  value={`R ${summary.avgBookingValue.toFixed(0)}`} color="bg-blue-600" />
+        <StatCard label="Citas"            value={summary.totalBookings}                       color="bg-purple-600" />
+        <StatCard label="Completadas"      value={summary.completedBookings}                   color="bg-gray-800" />
+        <StatCard label="Clientes nuevos"  value={summary.newCustomers}                        color="bg-amber-500" />
       </div>
 
       {/* Row 1 — Revenue over time (full width) */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-        <h2 className="text-sm font-semibold text-gray-700 mb-4">Revenue Over Time</h2>
+        <h2 className="text-sm font-semibold text-gray-700 mb-4">Ingresos en el tiempo</h2>
         {revenueOverTime.every(d => d.revenue === 0) ? (
-          <EmptyChart message="No revenue recorded in this period." />
+          <EmptyChart message="No hay ingresos en este periodo." />
         ) : (
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={revenueOverTime} margin={{ top: 5, right: 20, bottom: 5, left: 10 }}>
@@ -255,9 +256,9 @@ export default function Dashboard() {
 
         {/* Donut — bookings by status */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <h2 className="text-sm font-semibold text-gray-700 mb-4">Bookings by Status</h2>
+          <h2 className="text-sm font-semibold text-gray-700 mb-4">Citas por estado</h2>
           {bookingsByStatus.every(s => s.count === 0) ? (
-            <EmptyChart message="No bookings in this period." />
+            <EmptyChart message="No hay citas en este periodo." />
           ) : (
             <div className="flex items-center gap-4">
               <ResponsiveContainer width="55%" height={180}>
@@ -279,7 +280,7 @@ export default function Dashboard() {
                       />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(v, n) => [`${v} bookings`, n]} />
+                  <Tooltip formatter={(v, n) => [`${v} citas`, statusEs(String(n))]} />
                 </PieChart>
               </ResponsiveContainer>
 
@@ -292,7 +293,7 @@ export default function Dashboard() {
                         className="w-2.5 h-2.5 rounded-full flex-shrink-0"
                         style={{ background: STATUS_COLORS[s.status] ?? "#9ca3af" }}
                       />
-                      <span className="text-gray-600">{s.status}</span>
+                      <span className="text-gray-600">{statusEs(s.status)}</span>
                     </div>
                     <span className="font-semibold text-gray-800">{s.count}</span>
                   </div>
@@ -304,16 +305,16 @@ export default function Dashboard() {
 
         {/* Bar — busiest days */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <h2 className="text-sm font-semibold text-gray-700 mb-4">Busiest Days of the Week</h2>
+          <h2 className="text-sm font-semibold text-gray-700 mb-4">Días con más citas</h2>
           {busiestDays.every(d => d.bookings === 0) ? (
-            <EmptyChart message="No bookings in this period." />
+            <EmptyChart message="No hay citas en este periodo." />
           ) : (
             <ResponsiveContainer width="100%" height={180}>
-              <BarChart data={busiestDays} margin={{ top: 5, right: 10, bottom: 5, left: -10 }}>
+              <BarChart data={busiestDays.map(d => ({ ...d, day: dayEs(d.day) }))} margin={{ top: 5, right: 10, bottom: 5, left: -10 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
                 <XAxis dataKey="day" tick={{ fontSize: 12, fill: "#9ca3af" }} />
                 <YAxis tick={{ fontSize: 11, fill: "#9ca3af" }} allowDecimals={false} />
-                <Tooltip formatter={v => [`${v} bookings`]} />
+                <Tooltip formatter={v => [`${v} citas`]} />
                 <Bar dataKey="bookings" fill={BAR_COLOR} radius={[4, 4, 0, 0]} maxBarSize={36} />
               </BarChart>
             </ResponsiveContainer>
@@ -323,9 +324,9 @@ export default function Dashboard() {
 
       {/* Row 3 — Top services */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-        <h2 className="text-sm font-semibold text-gray-700 mb-4">Top Services by Revenue</h2>
+        <h2 className="text-sm font-semibold text-gray-700 mb-4">Servicios con más ingresos</h2>
         {topServices.length === 0 ? (
-          <EmptyChart message="No completed bookings with payments in this period." />
+          <EmptyChart message="No hay citas completadas con pago en este periodo." />
         ) : (
           <ResponsiveContainer width="100%" height={topServices.length * 52 + 20}>
             <BarChart
@@ -347,8 +348,8 @@ export default function Dashboard() {
               />
               <Tooltip
                 formatter={(v, n) => [
-                  n === "revenue" ? fmtCurrency(Number(v)) : `${v} bookings`,
-                  n === "revenue" ? "Revenue" : "Bookings",
+                  n === "revenue" ? fmtCurrency(Number(v)) : `${v} citas`,
+                  n === "revenue" ? "Ingresos" : "Citas",
                 ]}
               />
               <Bar dataKey="revenue" fill={BAR_COLOR} radius={[0, 4, 4, 0]} maxBarSize={28}>

@@ -7,6 +7,8 @@ export interface StoredAuth {
   email: string;
   expiresAt: string;
   refreshTokenExpiresAt?: string;
+  /** Absent on sessions saved before permissions existed. */
+  permissions?: string[];
 }
 
 function isNonEmptyString(v: unknown): v is string {
@@ -32,6 +34,9 @@ function parseAuth(raw: string): StoredAuth | null {
       expiresAt: auth.expiresAt,
       refreshTokenExpiresAt: isNonEmptyString(auth.refreshTokenExpiresAt)
         ? auth.refreshTokenExpiresAt
+        : undefined,
+      permissions: Array.isArray(auth.permissions)
+        ? auth.permissions.filter(isNonEmptyString)
         : undefined,
     };
   } catch {
@@ -78,6 +83,7 @@ export function saveAuth(auth: StoredAuth) {
     email: auth.email,
     expiresAt: auth.expiresAt,
     refreshTokenExpiresAt: auth.refreshTokenExpiresAt,
+    permissions: auth.permissions,
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized));
 }
@@ -100,6 +106,28 @@ export function getRefreshToken(): string | null {
 
 export function getUserRole(): string | null {
   return getStoredAuth()?.role ?? null;
+}
+
+export function getPermissions(): string[] | null {
+  const auth = getStoredAuth();
+  if (!auth || !Array.isArray(auth.permissions)) return null;
+  return auth.permissions;
+}
+
+const permissionListeners = new Set<() => void>();
+
+export function setPermissions(permissions: string[]) {
+  const auth = getStoredAuth();
+  if (!auth) return;
+  saveAuth({ ...auth, permissions });
+  permissionListeners.forEach(fn => fn());
+}
+
+export function subscribePermissions(listener: () => void) {
+  permissionListeners.add(listener);
+  return () => {
+    permissionListeners.delete(listener);
+  };
 }
 
 export function getUserEmail(): string | null {

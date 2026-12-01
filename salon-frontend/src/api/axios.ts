@@ -1,5 +1,5 @@
 import axios from "axios";
-import { clearAuth, getAccessToken, getRefreshToken, saveAuth, getUserEmail, getUserRole } from "../auth/authUtils";
+import { clearAuth, getAccessToken, getRefreshToken, saveAuth, getUserEmail, getUserRole, getPermissions } from "../auth/authUtils";
 
 const apiBase =
   import.meta.env.VITE_API_URL
@@ -35,6 +35,7 @@ async function refreshAccessToken(): Promise<string | null> {
     email: data.email || getUserEmail() || "",
     expiresAt: data.expiresAt,
     refreshTokenExpiresAt: data.refreshTokenExpiresAt,
+    permissions: Array.isArray(data.permissions) ? data.permissions : getPermissions() ?? undefined,
   });
 
   return data.token as string;

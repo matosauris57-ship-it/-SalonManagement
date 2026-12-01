@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Salon.API.Authorization;
 using Salon.Application.Auth;
 using Salon.Application.UseCases.Services;
 
@@ -48,7 +49,7 @@ public class ServicesController : ControllerBase
     /// <response code="400">Validation failed (blank name, zero duration, negative price).</response>
     /// <response code="403">Caller does not have Owner role.</response>
     [HttpPost]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("servicios.crear")]
     public async Task<IActionResult> Create([FromBody] CreateServiceCommand command)
     {
         var id = await _createHandler.Handle(command);
@@ -67,7 +68,7 @@ public class ServicesController : ControllerBase
     /// <response code="403">Caller does not have Owner role.</response>
     /// <response code="404">Service ID does not exist.</response>
     [HttpPut("{id:int}")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("servicios.editar")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateServiceCommand command)
     {
         command.Id = id;
@@ -86,7 +87,7 @@ public class ServicesController : ControllerBase
     /// <response code="403">Caller does not have Owner role.</response>
     /// <response code="404">Service ID does not exist.</response>
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("servicios.eliminar")]
     public async Task<IActionResult> Delete(int id)
     {
         await _deleteHandler.Handle(id);
@@ -99,6 +100,7 @@ public class ServicesController : ControllerBase
     /// Soft-deleted services are excluded automatically.
     /// </summary>
     [HttpGet]
+    [RequirePermission("servicios.ver", "citas.ver", "agenda.ver")]
     public async Task<IActionResult> GetAll()
     {
         var services = await _getAllHandler.Handle();
@@ -112,6 +114,7 @@ public class ServicesController : ControllerBase
     /// </summary>
     /// <response code="404">Service ID does not exist.</response>
     [HttpGet("{id:int}")]
+    [RequirePermission("servicios.ver", "citas.ver", "agenda.ver")]
     public async Task<IActionResult> GetById(int id)
     {
         var service = await _getByIdHandler.Handle(id);

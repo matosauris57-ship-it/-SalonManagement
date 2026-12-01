@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using Salon.Application.DTOs;
+using Salon.Application.Scheduling;
 using Salon.Domain.Common;
 using Salon.Domain.Entities;
 using Salon.Domain.Interfaces;
@@ -14,6 +15,10 @@ public class UpdateBookingHandler
     private readonly IAuditLogRepository _auditLog;
     private readonly ICurrentUserService _currentUser;
     private readonly IStaffScheduleRepository _scheduleRepository;
+    private readonly ISalonHours? _salonHours;
+
+    /// <summary>Mensaje para la pantalla cuando el horario no permite el cambio. Null si se pudo actualizar.</summary>
+    public string? Rejection { get; private set; }
 
     public UpdateBookingHandler(
         IBookingRepository bookingRepository,
@@ -21,7 +26,8 @@ public class UpdateBookingHandler
         IStaffRepository staffRepository,
         IAuditLogRepository auditLog,
         ICurrentUserService currentUser,
-        IStaffScheduleRepository scheduleRepository)
+        IStaffScheduleRepository scheduleRepository,
+        ISalonHours? salonHours = null)
     {
         _bookingRepository = bookingRepository;
         _serviceRepository = serviceRepository;
@@ -29,6 +35,7 @@ public class UpdateBookingHandler
         _auditLog = auditLog;
         _currentUser = currentUser;
         _scheduleRepository = scheduleRepository;
+        _salonHours = salonHours;
     }
 
     public async Task<BookingDto> Handle(UpdateBookingCommand command)
@@ -56,14 +63,13 @@ public class UpdateBookingHandler
         var endTime = command.StartTime.Add(TimeSpan.FromMinutes(service.DurationMinutes));
         var dayOfWeek = command.BookingDate.DayOfWeek;
         var schedule = await _scheduleRepository.GetByStaffIdAndDayAsync(command.StaffId, dayOfWeek);
-
-        if (schedule is null)
-            throw new DomainException($"Staff member is not available on {dayOfWeek}s.");
-
-        if (!schedule.CoversWindow(command.StartTime, endTime))
-            throw new DomainException(
-                $"Booking time {command.StartTime:hh\\:mm}–{endTime:hh\\:mm} falls outside " +
-                $"working hours ({schedule.StartTime:hh\\:mm}–{schedule.EndTime:hh\\:mm}).");
+        var scheduleRejection = BookingScheduleRules.Rejection(
+            schedule, _salonHours, dayOfWeek, command.StartTime, endTime);
+        if (scheduleRejection is not null)
+        {
+            Rejection = scheduleRejection;
+            return null!;
+        }
 
         var overlap = await _bookingRepository.ExistsOverlappingBookingAsync(
             command.StaffId, command.BookingDate, command.StartTime, endTime,

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Salon.API.Authorization;
 using Salon.Application.Auth;
 using Salon.Application.UseCases.Customers;
 
@@ -65,7 +66,7 @@ public class CustomersController : ControllerBase
     /// <response code="400">Duplicate phone/email or required field missing.</response>
     /// <response code="403">Caller does not have Owner or Reception role.</response>
     [HttpPost]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("clientes.crear")]
     public async Task<IActionResult> Create([FromBody] CreateCustomerCommand command)
     {
         var customer = await _createHandler.Handle(command);
@@ -81,7 +82,7 @@ public class CustomersController : ControllerBase
     /// <response code="400">Record is deleted, required field is blank, or phone/email already taken.</response>
     /// <response code="404">Customer ID does not exist.</response>
     [HttpPut("{id:int}")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("clientes.editar")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateCustomerCommand command)
     {
         command.Id = id;
@@ -98,7 +99,7 @@ public class CustomersController : ControllerBase
     /// <response code="400">Notes exceed 2000 characters or record is deleted.</response>
     /// <response code="404">Customer ID does not exist.</response>
     [HttpPatch("{id:int}/notes")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("clientes.editar")]
     public async Task<IActionResult> UpdateNotes(int id, [FromBody] UpdateCustomerNotesCommand command)
     {
         command.Id = id;
@@ -116,7 +117,7 @@ public class CustomersController : ControllerBase
     /// <response code="403">Caller does not have Owner role.</response>
     /// <response code="404">Customer ID does not exist.</response>
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = Roles.Owner)]
+    [RequirePermission("clientes.eliminar")]
     public async Task<IActionResult> Delete(int id)
     {
         await _deleteHandler.Handle(id);
@@ -130,7 +131,7 @@ public class CustomersController : ControllerBase
     /// <param name="skip">Records to skip. Defaults to 0.</param>
     /// <param name="take">Max records to return. Defaults to 50.</param>
     [HttpGet]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("clientes.ver", "citas.ver", "agenda.ver")]
     public async Task<IActionResult> GetAll([FromQuery] int skip = 0, [FromQuery] int take = 50)
     {
         var customers = await _getAllHandler.Handle(skip, take);
@@ -143,7 +144,7 @@ public class CustomersController : ControllerBase
     /// </summary>
     /// <response code="404">Customer ID does not exist.</response>
     [HttpGet("{id:int}")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("clientes.ver", "citas.ver", "agenda.ver")]
     public async Task<IActionResult> GetById(int id)
     {
         var customer = await _getByIdHandler.Handle(id);
@@ -159,7 +160,7 @@ public class CustomersController : ControllerBase
     /// </summary>
     /// <param name="q">Search term: partial first name, last name, full name, or phone number.</param>
     [HttpGet("search")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("clientes.ver", "citas.ver", "agenda.ver")]
     public async Task<IActionResult> Search([FromQuery] string q)
     {
         if (string.IsNullOrWhiteSpace(q) || q.Length < 2)
@@ -177,7 +178,7 @@ public class CustomersController : ControllerBase
     /// </summary>
     /// <response code="404">Customer ID does not exist.</response>
     [HttpGet("{id:int}/profile")]
-    [Authorize(Roles = $"{Roles.Owner},{Roles.Reception}")]
+    [RequirePermission("clientes.ver", "citas.ver", "agenda.ver")]
     public async Task<IActionResult> GetProfile(int id)
     {
         var profile = await _profileHandler.Handle(id);
