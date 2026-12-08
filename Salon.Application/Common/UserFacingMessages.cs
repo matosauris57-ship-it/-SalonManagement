@@ -33,6 +33,7 @@ public static class UserFacingMessages
             "Sale" => "la venta",
             "User" => "el usuario",
             "Product" => "el producto",
+            "Branch" => "la sucursal",
             _ => "el registro"
         };
 

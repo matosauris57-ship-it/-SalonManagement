@@ -5,9 +5,17 @@ namespace Salon.Domain.Entities;
 /// <summary>
 /// Retail / backbar inventory product.
 /// </summary>
-public class Product : AuditableEntity
+public class Product : AuditableEntity, IBelongsToBranch
 {
     public int Id { get; private set; }
+    public int BranchId { get; private set; }
+
+    public void AssignBranch(int branchId)
+    {
+        if (branchId <= 0)
+            throw new DomainException("Branch is required.", "Elige una sucursal.");
+        BranchId = branchId;
+    }
     public string Name { get; private set; } = default!;
     public string Sku { get; private set; } = default!;
     public string? Brand { get; private set; }

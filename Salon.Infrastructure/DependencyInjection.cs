@@ -13,6 +13,9 @@ using Salon.Domain.Interfaces;
 using Salon.Infrastructure.Identity;
 using Salon.Infrastructure.Persistence;
 using Salon.Infrastructure.Persistence.Repository;
+using Salon.Infrastructure.Persistence.Services;
+using Salon.Application.Reports;
+using Salon.Infrastructure.Reports;
 using Salon.Infrastructure.Repositories;
 using Salon.Infrastructure.Security;
 using Salon.Infrastructure.Services;
@@ -64,6 +67,10 @@ public static class DependencyInjection
         services.AddScoped<IStockMovementRepository, StockMovementRepository>();
         services.AddScoped<IServiceCategoryRepository, ServiceCategoryRepository>();
         services.AddScoped<ICashDrawerRepository, CashDrawerRepository>();
+        services.AddScoped<IDailyReconciliationRepository, DailyReconciliationRepository>();
+        services.AddScoped<IBranchRepository, BranchRepository>();
+        services.AddScoped<ICurrentBranch, CurrentBranch>();
+        services.AddScoped<IFinancialReportDocument, FinancialReportDocument>();
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();

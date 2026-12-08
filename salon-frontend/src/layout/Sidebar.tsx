@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { clearAuth, getUserEmail, getUserRole } from "../auth/authUtils";
 import { roleEs } from "../i18n/es";
 import { can, canAny, usePermissionsRevision } from "../auth/permissions";
+import api, { getBranchId, setBranchId } from "../api/axios";
 
 function Icon({ d, size = 18 }: { d: string; size?: number }) {
   return (
@@ -159,6 +161,8 @@ export default function Sidebar({
         </div>
       </div>
 
+      <BranchSwitcher />
+
       <nav className="flex flex-col gap-0.5 flex-1 overflow-y-auto" aria-label="Principal">
         <SectionLabel label="Principal" />
         {can("dashboard.ver") && nav("/dashboard", I.home, "Dashboard", "/dashboard")}
@@ -168,13 +172,14 @@ export default function Sidebar({
         {can("profesionales.ver") && nav("/staff", I.user, "Profesionales", "/staff")}
         {can("servicios.ver") && nav("/services", I.wrench, "Servicios", "/services")}
         {can("productos.ver") && nav("/inventory", I.box, "Productos", "/inventory")}
-        {canAny("horario.ver", "cuentas.ver", "pagos.ver", "correos.ver") &&
+        {canAny("horario.ver", "cuentas.ver", "pagos.ver", "correos.ver", "sucursales.ver") &&
           nav("/configuracion", I.settings, "Configuración", "/configuracion")}
 
         {(can("ventas.ver") || can("pagos.ver")) && (
           <SectionLabel label="Gestión" />
         )}
         {can("ventas.ver") && nav("/sales", I.dollar, "Ventas", "/sales")}
+        {can("ventas.ver") && nav("/conciliacion", I.clipboard, "Conciliación", "/conciliacion")}
         {can("pagos.ver") && nav("/commissions/earnings", I.wallet, "Pagos al personal", "/commissions/earnings")}
       </nav>
 
@@ -214,5 +219,48 @@ export default function Sidebar({
         </button>
       </div>
     </aside>
+  );
+}
+
+function BranchSwitcher() {
+  const [branches, setBranches] = useState<{ id: number; name: string; isActive: boolean }[]>([]);
+  const [selected, setSelected] = useState<number | "">("");
+
+  useEffect(() => {
+    api.get<{ id: number; name: string; isActive: boolean }[]>("/branches")
+      .then(res => {
+        const active = res.data.filter(b => b.isActive);
+        setBranches(active);
+        const stored = getBranchId();
+        const chosen = active.some(b => b.id === stored) ? stored! : active[0]?.id;
+        if (chosen) {
+          setSelected(chosen);
+          if (stored !== chosen) setBranchId(chosen);
+        }
+      })
+      .catch(() => setBranches([]));
+  }, []);
+
+  if (branches.length === 0) return null;
+
+  return (
+    <label className="block px-2 text-[12px]" style={{ color: "var(--muted)" }}>
+      Sucursal
+      <select
+        className="mt-1 w-full rounded-[12px] px-2 py-1.5 text-[13px]"
+        style={{ background: "var(--surface-2)", color: "var(--text)", border: "1px solid var(--line)" }}
+        value={selected}
+        onChange={e => {
+          const id = Number(e.target.value);
+          setBranchId(id);
+          setSelected(id);
+          window.location.reload();
+        }}
+      >
+        {branches.map(branch => (
+          <option key={branch.id} value={branch.id}>{branch.name}</option>
+        ))}
+      </select>
+    </label>
   );
 }

@@ -8,6 +8,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import api from "../api/axios";
+import { downloadFinancialReport, type ReportFormat } from "../api/downloadReport";
 import { payEs, statusEs } from "../i18n/es";
 import { can } from "../auth/permissions";
 
@@ -106,6 +107,8 @@ export default function Sales() {
 
   const [fromDate, setFromDate] = useState(firstDay);
   const [toDate,   setToDate]   = useState(today);
+  const [exporting, setExporting] = useState<ReportFormat | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // Record payment modal
   const [payModalOpen,  setPayModalOpen]  = useState(false);
@@ -148,6 +151,18 @@ export default function Sales() {
   }, [fromDate, toDate]);
 
   useEffect(() => { fetchSales(); }, [fetchSales]);
+
+  const exportReport = async (format: ReportFormat) => {
+    setExporting(format);
+    setExportError(null);
+    try {
+      await downloadFinancialReport(fromDate, toDate, format);
+    } catch (err: unknown) {
+      setExportError(err instanceof Error ? err.message : "No se pudo exportar el informe.");
+    } finally {
+      setExporting(null);
+    }
+  };
 
   // ── Lookup helpers ───────────────────────────────────────────────
 
@@ -283,7 +298,24 @@ export default function Sales() {
           value={toDate}
           onChange={e => setToDate(e.target.value)}
         />
+        <button
+          type="button"
+          disabled={exporting !== null}
+          onClick={() => void exportReport("xlsx")}
+          className="text-sm px-3 py-1.5 rounded border hover:bg-gray-50 disabled:opacity-50"
+        >
+          {exporting === "xlsx" ? "Generando…" : "Excel"}
+        </button>
+        <button
+          type="button"
+          disabled={exporting !== null}
+          onClick={() => void exportReport("pdf")}
+          className="text-sm px-3 py-1.5 rounded border hover:bg-gray-50 disabled:opacity-50"
+        >
+          {exporting === "pdf" ? "Generando…" : "PDF"}
+        </button>
       </div>
+      {exportError && <p className="text-sm text-red-600">{exportError}</p>}
 
       {/* ── Summary cards ──────────────────────────────────────── */}
       {summary && (

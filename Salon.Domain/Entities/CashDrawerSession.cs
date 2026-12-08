@@ -5,9 +5,17 @@ namespace Salon.Domain.Entities;
 /// <summary>
 /// Represents an open cash drawer / till session for end-of-day accountability.
 /// </summary>
-public class CashDrawerSession
+public class CashDrawerSession : IBelongsToBranch
 {
     public int Id { get; private set; }
+    public int BranchId { get; private set; }
+
+    public void AssignBranch(int branchId)
+    {
+        if (branchId <= 0)
+            throw new DomainException("Branch is required.", "Elige una sucursal.");
+        BranchId = branchId;
+    }
     public int OpenedByStaffId { get; private set; }
     public int? ClosedByStaffId { get; private set; }
     public decimal OpeningFloat { get; private set; }

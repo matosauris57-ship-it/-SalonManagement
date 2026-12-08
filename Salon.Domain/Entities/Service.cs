@@ -6,10 +6,18 @@ namespace Salon.Domain.Entities;
 /// Represents a salon service (e.g. Haircut, Colour, Treatment).
 /// All business rules live here — no outside layer can put this into a bad state.
 /// </summary>
-public class Service : AuditableEntity
+public class Service : AuditableEntity, IBelongsToBranch
 {
     /// <summary>Database primary key.</summary>
     public int Id { get; private set; }
+    public int BranchId { get; private set; }
+
+    public void AssignBranch(int branchId)
+    {
+        if (branchId <= 0)
+            throw new DomainException("Branch is required.", "Elige una sucursal.");
+        BranchId = branchId;
+    }
 
     /// <summary>Name of the service, e.g. "Haircut". Required, max 200 characters.</summary>
     public string Name { get; private set; } = default!;

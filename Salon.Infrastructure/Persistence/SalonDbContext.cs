@@ -13,11 +13,18 @@ namespace Salon.Infrastructure.Persistence;
 public class SalonDbContext : IdentityDbContext<ApplicationUser>
 {
     private readonly ICurrentUserService _currentUser;
+    private readonly ICurrentBranch _currentBranch;
 
-    public SalonDbContext(DbContextOptions<SalonDbContext> options, ICurrentUserService currentUser)
+    public int ActiveBranchId => _currentBranch.BranchId;
+
+    public SalonDbContext(
+        DbContextOptions<SalonDbContext> options,
+        ICurrentUserService currentUser,
+        ICurrentBranch currentBranch)
         : base(options)
     {
         _currentUser = currentUser;
+        _currentBranch = currentBranch;
     }
 
     public DbSet<Booking> Bookings => Set<Booking>();
@@ -37,10 +44,18 @@ public class SalonDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Product> Products => Set<Product>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<CashDrawerSession> CashDrawerSessions => Set<CashDrawerSession>();
+    public DbSet<DailyReconciliation> DailyReconciliations => Set<DailyReconciliation>();
+    public DbSet<Branch> Branches => Set<Branch>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         var userId = _currentUser.UserId;
+
+        foreach (var entry in ChangeTracker.Entries<IBelongsToBranch>())
+        {
+            if (entry.State == EntityState.Added && entry.Entity.BranchId == 0 && ActiveBranchId > 0)
+                entry.Entity.AssignBranch(ActiveBranchId);
+        }
 
         foreach (var entry in ChangeTracker.Entries<AuditableEntity>())
         {
@@ -74,9 +89,13 @@ public class SalonDbContext : IdentityDbContext<ApplicationUser>
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SalonDbContext).Assembly);
 
-        modelBuilder.Entity<Booking>().HasQueryFilter(e => !e.IsDeleted);
+        modelBuilder.Entity<Booking>().HasQueryFilter(e => !e.IsDeleted && e.BranchId == ActiveBranchId);
         modelBuilder.Entity<Customer>().HasQueryFilter(e => !e.IsDeleted);
-        modelBuilder.Entity<Staff>().HasQueryFilter(e => !e.IsDeleted);
-        modelBuilder.Entity<Service>().HasQueryFilter(e => !e.IsDeleted);
+        modelBuilder.Entity<Staff>().HasQueryFilter(e => !e.IsDeleted && e.BranchId == ActiveBranchId);
+        modelBuilder.Entity<Service>().HasQueryFilter(e => !e.IsDeleted && e.BranchId == ActiveBranchId);
+        modelBuilder.Entity<Product>().HasQueryFilter(e => e.BranchId == ActiveBranchId);
+        modelBuilder.Entity<Sale>().HasQueryFilter(e => e.BranchId == ActiveBranchId);
+        modelBuilder.Entity<CashDrawerSession>().HasQueryFilter(e => e.BranchId == ActiveBranchId);
+        modelBuilder.Entity<DailyReconciliation>().HasQueryFilter(e => e.BranchId == ActiveBranchId);
     }
 }

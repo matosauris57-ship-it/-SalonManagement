@@ -6,6 +6,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import api from "../api/axios";
+import { downloadFinancialReport, type ReportFormat } from "../api/downloadReport";
 import { can } from "../auth/permissions";
 import { dayEs, statusEs } from "../i18n/es";
 
@@ -100,6 +101,8 @@ export default function Dashboard() {
   const [analytics,  setAnalytics]  = useState<Analytics | null>(null);
   const [loading,    setLoading]    = useState(true);
   const [error,      setError]      = useState<string | null>(null);
+  const [exporting,  setExporting]  = useState<ReportFormat | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // Non-owner summary (simple booking counts)
   const [simpleStats, setSimpleStats] = useState({
@@ -177,6 +180,18 @@ export default function Dashboard() {
     </div>
   );
 
+  const exportReport = async (format: ReportFormat) => {
+    setExporting(format);
+    setExportError(null);
+    try {
+      await downloadFinancialReport(fromDate, toDate, format);
+    } catch (err: unknown) {
+      setExportError(err instanceof Error ? err.message : "No se pudo exportar el informe.");
+    } finally {
+      setExporting(null);
+    }
+  };
+
   const { summary, revenueOverTime, bookingsByStatus, topServices, busiestDays } = analytics;
 
   // ── Owner full dashboard ───────────────────────────────────────
@@ -190,23 +205,44 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold">Dashboard</h1>
           <p className="text-sm text-gray-500">Resumen del salón</p>
         </div>
-        <div className="flex items-center gap-2 bg-white border rounded-lg px-3 py-2">
-          <span className="text-sm text-gray-500">Desde</span>
-          <input
-            type="date"
-            className="text-sm border-0 outline-none"
-            value={fromDate}
-            onChange={e => setFromDate(e.target.value)}
-          />
-          <span className="text-sm text-gray-400">→</span>
-          <input
-            type="date"
-            className="text-sm border-0 outline-none"
-            value={toDate}
-            onChange={e => setToDate(e.target.value)}
-          />
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 bg-white border rounded-lg px-3 py-2">
+            <span className="text-sm text-gray-500">Desde</span>
+            <input
+              type="date"
+              className="text-sm border-0 outline-none"
+              value={fromDate}
+              onChange={e => setFromDate(e.target.value)}
+            />
+            <span className="text-sm text-gray-400">→</span>
+            <input
+              type="date"
+              className="text-sm border-0 outline-none"
+              value={toDate}
+              onChange={e => setToDate(e.target.value)}
+            />
+          </div>
+          <button
+            type="button"
+            disabled={exporting !== null}
+            onClick={() => void exportReport("xlsx")}
+            className="text-sm px-3 py-2 rounded-lg border bg-white hover:bg-gray-50 disabled:opacity-50"
+          >
+            {exporting === "xlsx" ? "Generando…" : "Excel"}
+          </button>
+          <button
+            type="button"
+            disabled={exporting !== null}
+            onClick={() => void exportReport("pdf")}
+            className="text-sm px-3 py-2 rounded-lg border bg-white hover:bg-gray-50 disabled:opacity-50"
+          >
+            {exporting === "pdf" ? "Generando…" : "PDF"}
+          </button>
         </div>
       </div>
+      {exportError && (
+        <p className="text-sm text-red-600">{exportError}</p>
+      )}
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">

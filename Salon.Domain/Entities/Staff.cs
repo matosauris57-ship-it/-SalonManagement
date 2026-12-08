@@ -5,12 +5,20 @@ namespace Salon.Domain.Entities;
 /// <summary>
 /// Represents a salon employee who performs services and is assigned to bookings.
 /// </summary>
-public class Staff : AuditableEntity
+public class Staff : AuditableEntity, IBelongsToBranch
 {
     // ── Identity ──────────────────────────────────────────────────────
 
     /// <summary>Database primary key.</summary>
     public int Id { get; private set; }
+    public int BranchId { get; private set; }
+
+    public void AssignBranch(int branchId)
+    {
+        if (branchId <= 0)
+            throw new DomainException("Branch is required.", "Elige una sucursal.");
+        BranchId = branchId;
+    }
 
     // ── Personal details ──────────────────────────────────────────────
 

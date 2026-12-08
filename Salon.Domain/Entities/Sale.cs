@@ -8,12 +8,20 @@ namespace Salon.Domain.Entities;
 ///
 /// Key design decisions for this salon system:
 /// </summary>
-public class Sale : AuditableEntity
+public class Sale : AuditableEntity, IBelongsToBranch
 {
     // ── Identity ──────────────────────────────────────────────────────
 
     /// <summary>Database primary key.</summary>
     public int Id { get; private set; }
+    public int BranchId { get; private set; }
+
+    public void AssignBranch(int branchId)
+    {
+        if (branchId <= 0)
+            throw new DomainException("Branch is required.", "Elige una sucursal.");
+        BranchId = branchId;
+    }
 
     // ── Core fields ───────────────────────────────────────────────────
 

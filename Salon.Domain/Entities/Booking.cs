@@ -7,10 +7,20 @@ namespace Salon.Domain.Entities;
 /// Core booking aggregate. Every business rule for a booking lives here.
 /// No outside layer can put the booking into an invalid state.
 /// </summary>
-public class Booking : AuditableEntity
+public class Booking : AuditableEntity, IBelongsToBranch
 {
     /// <summary>Database primary key.</summary>
     public int Id { get; private set; }
+
+    /// <summary>Branch where this appointment takes place.</summary>
+    public int BranchId { get; private set; }
+
+    public void AssignBranch(int branchId)
+    {
+        if (branchId <= 0)
+            throw new DomainException("Branch is required.", "Elige una sucursal.");
+        BranchId = branchId;
+    }
 
     /// <summary>Customer who made the appointment.</summary>
     public int CustomerId { get; private set; }

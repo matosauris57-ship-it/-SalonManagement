@@ -9,10 +9,26 @@ const api = axios.create({
   baseURL: apiBase,
 });
 
+const BRANCH_KEY = "salon-branch-id";
+
+export function getBranchId(): number | null {
+  const raw = localStorage.getItem(BRANCH_KEY);
+  const id = raw ? Number(raw) : NaN;
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+export function setBranchId(id: number) {
+  localStorage.setItem(BRANCH_KEY, String(id));
+}
+
 api.interceptors.request.use(config => {
   const token = getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  const branchId = getBranchId();
+  if (branchId) {
+    config.headers["X-Branch-Id"] = String(branchId);
   }
   return config;
 });

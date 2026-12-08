@@ -47,8 +47,9 @@ const LANDING: { path: string; allow: () => boolean }[] = [
   { path: "/services", allow: () => can("servicios.ver") },
   { path: "/inventory", allow: () => can("productos.ver") },
   { path: "/sales", allow: () => can("ventas.ver") },
+  { path: "/conciliacion", allow: () => can("ventas.ver") },
   { path: "/commissions/earnings", allow: () => can("pagos.ver") },
-  { path: "/configuracion", allow: () => canAny("horario.ver", "cuentas.ver", "pagos.ver", "correos.ver") },
+  { path: "/configuracion", allow: () => canAny("horario.ver", "cuentas.ver", "pagos.ver", "correos.ver", "sucursales.ver") },
 ];
 
 export function firstAllowedPath(): string | null {

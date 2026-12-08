@@ -15,6 +15,7 @@ const I = {
   shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
   percent: "M19 5L5 19M9 6.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zm11 11a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
   mail: "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M22 6l-10 7L2 6",
+  pin: "M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z M12 10a1 1 0 1 0 0 .01",
   send: "M22 2L11 13M22 2l-7 20-4-9-9-4 20-7",
 };
 
@@ -47,6 +48,13 @@ const CARDS: SettingCard[] = [
     text: "Cómo se calcula lo que cobra cada profesional. El cambio vale para los pagos nuevos.",
     icon: I.percent,
     permission: "pagos.ver",
+  },
+  {
+    to: "/configuracion/sucursales",
+    title: "Sucursales",
+    text: "Locales del salón. El equipo, las citas, las ventas y la caja son de cada sucursal. Los clientes se comparten.",
+    icon: I.pin,
+    permission: "sucursales.ver",
   },
   {
     to: "/configuracion/correos",

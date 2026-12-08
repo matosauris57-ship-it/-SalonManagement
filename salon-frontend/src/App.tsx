@@ -11,6 +11,7 @@ import Bookings           from "./pages/Bookings";
 import Services           from "./pages/Services";
 import Staff              from "./pages/Staff";
 import Sales              from "./pages/Sales";
+import Reconciliation     from "./pages/Reconciliation";
 import Users              from "./pages/Users";
 import ChangePassword     from "./pages/ChangePassword";
 import CommissionSettings from "./pages/CommissionSettings";
@@ -20,6 +21,7 @@ import SalonHours from "./pages/SalonHours";
 import SettingsHome, { RequirePermission, SettingsLayout } from "./pages/Settings";
 import EmailTemplates from "./pages/EmailTemplates";
 import SmtpSettingsPage from "./pages/SmtpSettings";
+import Branches from "./pages/Branches";
 
 export default function App() {
   return (
@@ -83,6 +85,12 @@ export default function App() {
           </RequireAuth>
         } />
 
+        <Route path="/conciliacion" element={
+          <RequireAuth permission="ventas.ver">
+            <DashboardLayout><Reconciliation /></DashboardLayout>
+          </RequireAuth>
+        } />
+
         <Route path="/inventory" element={
           <RequireAuth permission="productos.ver">
             <DashboardLayout><Inventory /></DashboardLayout>
@@ -92,7 +100,7 @@ export default function App() {
         <Route
           path="/configuracion"
           element={
-            <RequireAuth permissionAny={["horario.ver", "cuentas.ver", "pagos.ver", "correos.ver"]}>
+            <RequireAuth permissionAny={["horario.ver", "cuentas.ver", "pagos.ver", "correos.ver", "sucursales.ver"]}>
               <DashboardLayout><SettingsLayout /></DashboardLayout>
             </RequireAuth>
           }
@@ -101,6 +109,7 @@ export default function App() {
           <Route path="horario" element={<RequirePermission permission="horario.ver"><SalonHours /></RequirePermission>} />
           <Route path="roles" element={<RequirePermission permission="cuentas.ver"><Users /></RequirePermission>} />
           <Route path="comisiones" element={<RequirePermission permission="pagos.ver"><CommissionSettings /></RequirePermission>} />
+          <Route path="sucursales" element={<RequirePermission permission="sucursales.ver"><Branches /></RequirePermission>} />
           <Route path="correos" element={<RequirePermission permission="correos.ver"><EmailTemplates /></RequirePermission>} />
           <Route path="smtp" element={<RequirePermission permission="correos.ver"><SmtpSettingsPage /></RequirePermission>} />
         </Route>

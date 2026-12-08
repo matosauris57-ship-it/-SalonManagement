@@ -20,12 +20,18 @@ public class SalonDbContextFactory : IDesignTimeDbContextFactory<SalonDbContext>
             .UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure())
             .Options;
 
-        return new SalonDbContext(options, new DesignTimeCurrentUserService());
+        return new SalonDbContext(options, new DesignTimeCurrentUserService(), new DesignTimeCurrentBranch());
     }
 
     private sealed class DesignTimeCurrentUserService : ICurrentUserService
     {
         public string UserEmail => "ef-design-time";
         public int UserId => 0;
+    }
+
+    private sealed class DesignTimeCurrentBranch : ICurrentBranch
+    {
+        public int BranchId => 1;
+        public void Use(int branchId) { }
     }
 }

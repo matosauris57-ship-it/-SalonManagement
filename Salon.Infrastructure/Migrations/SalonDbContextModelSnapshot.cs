@@ -16,7 +16,7 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261121185253_Ef11ModelSnapshotSync";
+    public override string LastMigrationId => "20261208160000_AddBranches";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -284,6 +284,11 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("StaffId", "BookingDate", "StartTime", "EndTime");
 
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
+
+                b.HasIndex("BranchId");
+
                 b.ToTable("Bookings");
             });
 
@@ -332,7 +337,99 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Status");
 
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
+
+                b.HasIndex("BranchId");
+
                 b.ToTable("CashDrawerSessions");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.DailyReconciliation", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("BusinessDate")
+                    .HasColumnType("date");
+
+                b.Property<decimal>("CardNet")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("CashNet")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<DateTime>("ClosedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("ClosedByEmail")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
+                b.Property<int>("ClosedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<decimal>("CountedCash")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("EftNet")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("ExpectedCash")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("GrossRevenue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("NetRevenue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<decimal>("OpeningFloat")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("TotalRefunded")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("TotalVoided")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("Variance")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("VoucherNet")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.HasKey("Id");
+
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
+
+                b.HasIndex("BranchId", "BusinessDate")
+                    .IsUnique();
+
+                b.HasIndex("BranchId");
+
+                b.ToTable("DailyReconciliations");
             });
 
         modelBuilder.Entity("Salon.Domain.Entities.Commission", b =>
@@ -580,6 +677,11 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Sku")
                     .IsUnique();
 
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
+
+                b.HasIndex("BranchId");
+
                 b.ToTable("Products");
             });
 
@@ -677,6 +779,11 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ProcessedByStaffId");
 
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
+
+                b.HasIndex("BranchId");
+
                 b.ToTable("Sales");
             });
 
@@ -739,6 +846,11 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("CategoryId");
+
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
+
+                b.HasIndex("BranchId");
 
                 b.ToTable("Services");
             });
@@ -867,6 +979,11 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Email")
                     .IsUnique()
                     .HasFilter("[Email] IS NOT NULL");
+
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
+
+                b.HasIndex("BranchId");
 
                 b.ToTable("Staff");
             });

@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.0" />
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="FluentAssertions" Version="8.8.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
@@ -24,6 +25,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Salon.Application\Salon.Application.csproj" />
     <ProjectReference Include="..\Salon.Domain\Salon.Domain.csproj" />
+    <ProjectReference Include="..\Salon.Infrastructure\Salon.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
