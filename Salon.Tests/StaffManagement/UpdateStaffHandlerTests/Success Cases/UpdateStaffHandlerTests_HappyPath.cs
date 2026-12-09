@@ -17,8 +17,10 @@ namespace Salon.Tests.StaffManagement.UpdateStaffHandlerTests.Success_Cases
         public UpdateStaffHandlerTests_HappyPath()
         {
             _currentUser.Setup(x => x.UserEmail).Returns("owner@salon.co.za");
+            var logins = new Mock<IStaffLoginService>();
+            logins.Setup(s => s.EnsureAsync(It.IsAny<string?>())).ReturnsAsync((string?)null);
             _handler = new UpdateStaffHandler(
-                _staffRepo.Object, _auditLog.Object, _currentUser.Object);
+                _staffRepo.Object, _auditLog.Object, _currentUser.Object, logins.Object);
         }
 
         [Fact]

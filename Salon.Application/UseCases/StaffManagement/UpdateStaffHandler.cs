@@ -16,15 +16,18 @@ public class UpdateStaffHandler
     private readonly IStaffRepository _staffRepository;
     private readonly IAuditLogRepository _auditLog;
     private readonly ICurrentUserService _currentUser;
+    private readonly IStaffLoginService _logins;
 
     public UpdateStaffHandler(
         IStaffRepository staffRepository,
         IAuditLogRepository auditLog,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        IStaffLoginService logins)
     {
         _staffRepository = staffRepository;
         _auditLog = auditLog;
         _currentUser = currentUser;
+        _logins = logins;
     }
 
     /// <summary>
@@ -40,6 +43,7 @@ public class UpdateStaffHandler
             ?? throw new NotFoundException("Staff", command.Id);
 
         var oldSnapshot = CreateStaffHandler.Snapshot(staff);
+        var password = await _logins.EnsureAsync(command.Email);
 
         staff.Update(
             command.FirstName,
@@ -50,6 +54,7 @@ public class UpdateStaffHandler
 
         staff.SetStatus(command.Status);
         staff.SetSpecialisations(command.Specialisations);
+        staff.SetSeesAll(command.SeesAll);
 
         await _staffRepository.UpdateAsync(staff);
 
@@ -62,6 +67,8 @@ public class UpdateStaffHandler
             oldValues: oldSnapshot,
             newValues: CreateStaffHandler.Snapshot(staff)));
 
-        return CreateStaffHandler.ToDto(staff);
+        var dto = CreateStaffHandler.ToDto(staff);
+        dto.GeneratedPassword = password;
+        return dto;
     }
 }

@@ -1,4 +1,4 @@
-﻿using Salon.Domain.Common;
+using Salon.Domain.Common;
 
 namespace Salon.Domain.Entities;
 
@@ -37,6 +37,12 @@ public class Service : AuditableEntity, IBelongsToBranch
     /// <summary>Optional category grouping (Hair, Nails, Spa, ...).</summary>
     public int? CategoryId { get; private set; }
 
+    /// <summary>
+    /// Portion of one loyalty star granted when this service is completed. 0 to 100.
+    /// 100 fills one star.
+    /// </summary>
+    public int StarPercent { get; private set; }
+
     /// <summary>Navigation to category.</summary>
     public ServiceCategory? Category { get; private set; }
 
@@ -51,8 +57,9 @@ public class Service : AuditableEntity, IBelongsToBranch
     /// <param name="basePrice">Selling price. Cannot be negative.</param>
     /// <param name="description">Optional description.</param>
     /// <param name="categoryId">Optional service category.</param>
+    /// <param name="starPercent">Percent of one loyalty star granted when the service is completed. 0 to 100.</param>
     /// <exception cref="DomainException">Thrown when any business rule is violated.</exception>
-    public Service(string name, int durationMinutes, decimal basePrice, string description = "", int? categoryId = null)
+    public Service(string name, int durationMinutes, decimal basePrice, string description = "", int? categoryId = null, int starPercent = 0)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new DomainException("Service name is required.");
@@ -60,12 +67,14 @@ public class Service : AuditableEntity, IBelongsToBranch
             throw new DomainException("Duration must be greater than 0.");
         if (basePrice < 0)
             throw new DomainException("Base price cannot be negative.");
+        EnsureStarPercent(starPercent);
 
         Name = name;
         DurationMinutes = durationMinutes;
         BasePrice = basePrice;
         Description = description;
         CategoryId = categoryId;
+        StarPercent = starPercent;
     }
 
     /// <summary>
@@ -77,8 +86,9 @@ public class Service : AuditableEntity, IBelongsToBranch
     /// <param name="durationMinutes">New duration. Must be greater than 0.</param>
     /// <param name="basePrice">New price. Cannot be negative.</param>
     /// <param name="description">New description, or empty string to clear.</param>
+    /// <param name="starPercent">Percent of one loyalty star granted when the service is completed. 0 to 100.</param>
     /// <exception cref="DomainException">Thrown when the service is deleted or a rule is violated.</exception>
-    public void Update(string name, int durationMinutes, decimal basePrice, string description = "", int? categoryId = null)
+    public void Update(string name, int durationMinutes, decimal basePrice, string description = "", int? categoryId = null, int starPercent = 0)
     {
         if (IsDeleted)
             throw new DomainException("Cannot update a deleted service.");
@@ -88,12 +98,22 @@ public class Service : AuditableEntity, IBelongsToBranch
             throw new DomainException("Duration must be greater than 0.");
         if (basePrice < 0)
             throw new DomainException("Base price cannot be negative.");
+        EnsureStarPercent(starPercent);
 
         Name = name;
         DurationMinutes = durationMinutes;
         BasePrice = basePrice;
         Description = description;
         CategoryId = categoryId;
+        StarPercent = starPercent;
+    }
+
+    private static void EnsureStarPercent(int starPercent)
+    {
+        if (starPercent < 0 || starPercent > 100)
+            throw new DomainException(
+                "Star percent must be between 0 and 100.",
+                "El porcentaje de la estrellita debe estar entre 0 y 100.");
     }
 
     /// <summary>

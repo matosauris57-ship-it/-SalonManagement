@@ -18,6 +18,16 @@ public static class PermissionCatalog
             Act("ver", "Ver"), Act("crear", "Crear"), Act("editar", "Editar"), Act("estado", "Estado"), Act("eliminar", "Eliminar")),
         Mod("clientes", "Clientes", "Ficha de clientes.",
             Act("ver", "Ver"), Act("crear", "Crear"), Act("editar", "Editar"), Act("eliminar", "Eliminar")),
+        Mod("publicaciones", "Publicaciones", "Looks que envían las clientas. No salen en el sitio hasta aprobarlos.",
+            Act("ver", "Ver"), Act("estado", "Aprobar o rechazar")),
+        Mod("fidelidad", "Fidelidad", "Estrellitas de las clientas. El lavado gratis solo se entrega en recepción.",
+            Act("canjear", "Canjear el regalo")),
+        Mod("blogs", "Blog", "Artículos del sitio público: categorías, portada y comentarios.",
+            Act("ver", "Ver"), Act("crear", "Crear"), Act("editar", "Editar"), Act("eliminar", "Eliminar")),
+        Mod("tienda", "Tienda", "Premios que se canjean con puntos y los pedidos pendientes de entrega.",
+            Act("ver", "Ver"), Act("crear", "Crear"), Act("editar", "Editar"), Act("eliminar", "Eliminar"), Act("estado", "Entregar o cancelar")),
+        Mod("ofertas", "Ofertas", "Promociones del salón. Al crear una se avisa por correo a los clientes.",
+            Act("ver", "Ver"), Act("crear", "Crear"), Act("editar", "Editar"), Act("eliminar", "Eliminar")),
         Mod("profesionales", "Profesionales", "Equipo y su horario de trabajo.",
             Act("ver", "Ver"), Act("crear", "Crear"), Act("editar", "Editar"), Act("eliminar", "Eliminar")),
         Mod("servicios", "Servicios", "Carta de servicios.",
@@ -38,7 +48,7 @@ public static class PermissionCatalog
             Act("ver", "Ver"), Act("crear", "Crear"), Act("editar", "Editar"), Act("estado", "Estado"), Act("eliminar", "Eliminar")),
         Mod("sucursales", "Sucursales", "Locales del salón. Los clientes se comparten; el resto es de cada sucursal.",
             Act("ver", "Ver"), Act("editar", "Editar")),
-        Mod("correos", "Correos", "Plantillas que se envían al guardar o confirmar una cita.",
+        Mod("correos", "Correos", "Plantillas de citas, cumpleaños y ofertas.",
             Act("ver", "Ver"), Act("editar", "Editar")),
     ];
 
@@ -66,6 +76,11 @@ public static class PermissionCatalog
         "agenda.ver", "agenda.estado",
         "citas.ver", "citas.crear", "citas.editar", "citas.estado",
         "clientes.ver", "clientes.crear", "clientes.editar",
+        "publicaciones.ver", "publicaciones.estado",
+        "fidelidad.canjear",
+        "blogs.ver", "blogs.crear", "blogs.editar", "blogs.eliminar",
+        "tienda.ver", "tienda.crear", "tienda.editar", "tienda.eliminar", "tienda.estado",
+        "ofertas.ver", "ofertas.crear", "ofertas.editar", "ofertas.eliminar",
         "profesionales.ver",
         "servicios.ver", "servicios.crear",
         "planes.ver", "planes.crear",
@@ -73,7 +88,7 @@ public static class PermissionCatalog
         "horario.ver",
     ];
 
-    /// <summary>Personal solo consulta su agenda y sus citas.</summary>
+    /// <summary>Estilista: consulta la agenda. Si su perfil lo permite, ve la de todo el equipo.</summary>
     public static readonly string[] Staff =
     [
         "dashboard.ver",

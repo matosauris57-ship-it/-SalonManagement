@@ -1,4 +1,5 @@
 ﻿using Salon.Application.DTOs;
+using Salon.Application.UseCases.StaffManagement;
 using Salon.Domain.Interfaces;
 
 namespace Salon.Application.UseCases.Bookings;
@@ -10,9 +11,13 @@ namespace Salon.Application.UseCases.Bookings;
 public class GetBookingByIdHandler
 {
     private readonly IBookingRepository _bookingRepository;
+    private readonly StaffAccess _access;
 
-    public GetBookingByIdHandler(IBookingRepository bookingRepository)
-        => _bookingRepository = bookingRepository;
+    public GetBookingByIdHandler(IBookingRepository bookingRepository, StaffAccess access)
+    {
+        _bookingRepository = bookingRepository;
+        _access = access;
+    }
 
     /// <summary>
     /// Returns the booking with the given <paramref name="id"/>, or null if not found.
@@ -21,6 +26,9 @@ public class GetBookingByIdHandler
     {
         var b = await _bookingRepository.GetByIdAsync(id);
         if (b is null) return null;
+        var only = await _access.LimitToStaffIdAsync();
+        if (only is int id && b.StaffId != id)
+            return null;
 
         return new BookingDto
         {

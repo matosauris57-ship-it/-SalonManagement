@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Salon.Domain.Entities;
 
@@ -16,6 +16,7 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
         builder.Property(b => b.EndTime).IsRequired();
         builder.Property(b => b.Status).IsRequired().HasConversion<string>();
         builder.Property(b => b.Notes).HasMaxLength(500);
+        builder.Property(b => b.LoyaltyStarPercent).IsRequired(false);
         builder.Property(b => b.RowVersion).IsRowVersion();
 
         builder.Property(b => b.CreatedAt).IsRequired();

@@ -1,4 +1,4 @@
-﻿namespace Salon.Application.DTOs.Customers;
+namespace Salon.Application.DTOs.Customers;
 
 /// <summary>
 /// Standard read model for a customer returned to API consumers.
@@ -66,6 +66,12 @@ public class CustomerProfileDto
     /// Used to identify lapsed customers (e.g. not visited in 90+ days).
     /// </summary>
     public int? DaysSinceLastVisit { get; set; }
+
+    /// <summary>Stars on the current card, from 0 to 10. Ten means a free wash is waiting at reception.</summary>
+    public double LoyaltyStars { get; set; }
+
+    /// <summary>True when reception can hand over the free wash.</summary>
+    public bool GiftReady { get; set; }
 
     /// <summary>
     /// The 5 most recent bookings for this customer, newest first.

@@ -1,5 +1,6 @@
 ﻿// Salon.Application/UseCases/Analytics/GetDashboardAnalyticsHandler.cs
 using Salon.Application.DTOs.Analytics;
+using Salon.Application.UseCases.StaffManagement;
 using Salon.Domain.Enums;
 using Salon.Domain.Interfaces;
 
@@ -11,17 +12,20 @@ public class GetDashboardAnalyticsHandler
     private readonly ISaleRepository _saleRepository;
     private readonly IServiceRepository _serviceRepository;
     private readonly ICustomerRepository _customerRepository;
+    private readonly StaffAccess _access;
 
     public GetDashboardAnalyticsHandler(
         IBookingRepository bookingRepository,
         ISaleRepository saleRepository,
         IServiceRepository serviceRepository,
-        ICustomerRepository customerRepository)
+        ICustomerRepository customerRepository,
+        StaffAccess access)
     {
         _bookingRepository = bookingRepository;
         _saleRepository = saleRepository;
         _serviceRepository = serviceRepository;
         _customerRepository = customerRepository;
+        _access = access;
     }
 
     public async Task<DashboardAnalyticsDto> Handle(DateTime from, DateTime to)
@@ -32,9 +36,19 @@ public class GetDashboardAnalyticsHandler
 
         // Pull all data for the period in parallel
         var bookings = await _bookingRepository.GetByDateRangeAsync(fromDate, toDate);
-        var sales = await _saleRepository.GetByDateRangeAsync(fromDate, toDate);
+        var sales = (await _saleRepository.GetByDateRangeAsync(fromDate, toDate)).ToList();
         var services = await _serviceRepository.GetAllAsync();
         var customers = await _customerRepository.GetAllAsync();
+
+        var only = await _access.LimitToStaffIdAsync();
+        if (only is int staffId)
+        {
+            bookings = bookings.Where(b => b.StaffId == staffId).ToList();
+            var bookingIds = bookings.Select(b => b.Id).ToHashSet();
+            sales = sales.Where(s => bookingIds.Contains(s.BookingId)).ToList();
+            var customerIds = bookings.Select(b => b.CustomerId).ToHashSet();
+            customers = customers.Where(c => customerIds.Contains(c.Id)).ToList();
+        }
 
         // ── Revenue over time ────────────────────────────────────────────────
         // Fill every day in the range — even days with no sales show as 0

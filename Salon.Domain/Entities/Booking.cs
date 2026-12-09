@@ -1,4 +1,4 @@
-﻿using Salon.Domain.Common;
+using Salon.Domain.Common;
 using Salon.Domain.Enums;
 
 namespace Salon.Domain.Entities;
@@ -48,6 +48,9 @@ public class Booking : AuditableEntity, IBelongsToBranch
 
     /// <summary>Current lifecycle status.</summary>
     public BookingStatus Status { get; private set; }
+
+    /// <summary>Star percent copied from the service when the visit is completed. Null on older visits.</summary>
+    public int? LoyaltyStarPercent { get; private set; }
 
     /// <summary>Optional free-text notes. Maximum 500 characters.</summary>
     public string? Notes { get; private set; }
@@ -140,6 +143,16 @@ public class Booking : AuditableEntity, IBelongsToBranch
         if (Status != BookingStatus.Confirmed)
             throw new DomainException("Booking must be confirmed first.");
         Status = BookingStatus.Completed;
+    }
+
+    /// <summary>Stores the star percent earned for this completed visit. Later edits of the service do not change it.</summary>
+    public void RememberLoyalty(int starPercent)
+    {
+        if (Status != BookingStatus.Completed)
+            throw new DomainException("Loyalty is recorded when the visit is completed.");
+        if (starPercent < 0 || starPercent > 100)
+            throw new DomainException("Star percent must be between 0 and 100.", "El porcentaje de la estrellita debe estar entre 0 y 100.");
+        LoyaltyStarPercent ??= starPercent;
     }
 
     /// <summary>Cancels the booking. Allowed from Pending or Confirmed state.</summary>

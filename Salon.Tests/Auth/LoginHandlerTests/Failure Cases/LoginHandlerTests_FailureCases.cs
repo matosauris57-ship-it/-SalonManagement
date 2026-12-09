@@ -17,6 +17,7 @@ public class LoginHandlerTests_FailureCases
     private readonly Mock<IPasswordHasher> _hasher = new();
     private readonly Mock<ITokenService> _tokenService = new();
     private readonly Mock<IRolePermissionStore> _permissions = new();
+    private readonly Mock<IStaffRepository> _staff = new();
     private readonly LoginHandler _handler;
 
     public LoginHandlerTests_FailureCases()
@@ -29,12 +30,14 @@ public class LoginHandlerTests_FailureCases
                 u.Id, u.Email, u.Role, u.MustChangePassword));
 
         _permissions.Setup(p => p.Get(It.IsAny<string>())).Returns(Array.Empty<string>());
+        _staff.Setup(r => r.GetByEmailAsync(It.IsAny<string>())).ReturnsAsync((Staff?)null);
 
         _handler = new LoginHandler(
             _userRepo.Object,
             _hasher.Object,
             _tokenService.Object,
-            _permissions.Object);
+            _permissions.Object,
+            _staff.Object);
     }
 
     [Fact]

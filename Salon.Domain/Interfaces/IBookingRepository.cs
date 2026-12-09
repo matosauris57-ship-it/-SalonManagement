@@ -36,7 +36,7 @@ public interface IBookingRepository
     /// <param name="skip">The number of records to skip.</param>
     /// <param name="take">The maximum number of records to return.</param>
     /// <returns>A collection of bookings in the specified page.</returns>
-    Task<IEnumerable<Booking>> GetPagedAsync(int skip, int take);
+    Task<IEnumerable<Booking>> GetPagedAsync(int skip, int take, int? staffId = null);
 
     /// <summary>
     /// Determines whether a staff member has a non-cancelled booking

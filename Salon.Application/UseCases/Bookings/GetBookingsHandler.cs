@@ -1,4 +1,5 @@
 ﻿using Salon.Application.DTOs;
+using Salon.Application.UseCases.StaffManagement;
 using Salon.Domain.Interfaces;
 
 namespace Salon.Application.UseCases.Bookings;
@@ -10,9 +11,13 @@ namespace Salon.Application.UseCases.Bookings;
 public class GetBookingsHandler
 {
     private readonly IBookingRepository _bookingRepository;
+    private readonly StaffAccess _access;
 
-    public GetBookingsHandler(IBookingRepository bookingRepository)
-        => _bookingRepository = bookingRepository;
+    public GetBookingsHandler(IBookingRepository bookingRepository, StaffAccess access)
+    {
+        _bookingRepository = bookingRepository;
+        _access = access;
+    }
 
     /// <summary>
     /// Returns a page of bookings ordered by BookingDate descending.
@@ -21,7 +26,8 @@ public class GetBookingsHandler
     /// <param name="take">Max records to return. Defaults to 50.</param>
     public async Task<IEnumerable<BookingDto>> Handle(int skip = 0, int take = 50)
     {
-        var bookings = await _bookingRepository.GetPagedAsync(skip, take);
+        var only = await _access.LimitToStaffIdAsync();
+        var bookings = await _bookingRepository.GetPagedAsync(skip, take, only);
         return bookings.Select(ToDto);
     }
 

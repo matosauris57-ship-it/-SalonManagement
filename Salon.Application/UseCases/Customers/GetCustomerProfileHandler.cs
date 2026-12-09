@@ -1,4 +1,5 @@
-﻿using Salon.Application.DTOs.Customers;
+using Salon.Application.DTOs.Customers;
+using Salon.Application.UseCases.Loyalty;
 using Salon.Domain.Enums;
 using Salon.Domain.Interfaces;
 
@@ -16,15 +17,18 @@ namespace Salon.Application.UseCases.Customers
         private readonly ICustomerRepository _customerRepository;
         private readonly IBookingRepository _bookingRepository;
         private readonly ISaleRepository _saleRepository;
+        private readonly LoyaltyBalance _loyalty;
 
         public GetCustomerProfileHandler(
             ICustomerRepository customerRepository,
             IBookingRepository bookingRepository,
-            ISaleRepository saleRepository)
+            ISaleRepository saleRepository,
+            LoyaltyBalance loyalty)
         {
             _customerRepository = customerRepository;
             _bookingRepository = bookingRepository;
             _saleRepository = saleRepository;
+            _loyalty = loyalty;
         }
 
         /// <summary>
@@ -67,6 +71,7 @@ namespace Salon.Application.UseCases.Customers
             var recentBookings = workHistory.Take(5).ToList();
 
             var completedVisits = bookingList.Count(b => b.Status == BookingStatus.Completed);
+            var loyalty = await _loyalty.ForAsync(customer);
             var lastVisit = customer.LastVisitAt;
             var daysSince = lastVisit.HasValue
                 ? (int)(DateTime.UtcNow - lastVisit.Value).TotalDays
@@ -79,6 +84,8 @@ namespace Salon.Application.UseCases.Customers
                 TotalSpent = totalSpent,
                 LastVisitAt = lastVisit,
                 DaysSinceLastVisit = daysSince,
+                LoyaltyStars = loyalty.Points,
+                GiftReady = loyalty.GiftReady,
                 RecentBookings = recentBookings,
                 WorkHistory = workHistory
             };

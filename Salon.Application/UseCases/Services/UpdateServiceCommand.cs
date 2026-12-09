@@ -1,4 +1,4 @@
-﻿namespace Salon.Application.UseCases.Services;
+namespace Salon.Application.UseCases.Services;
 
 /// <summary>
 /// Input for updating an existing service. Owner role only.
@@ -20,6 +20,9 @@ public class UpdateServiceCommand
 
     /// <summary>New price. Cannot be negative.</summary>
     public decimal BasePrice { get; set; }
+
+    /// <summary>Percent of one loyalty star granted when the service is completed. 0 to 100.</summary>
+    public int StarPercent { get; set; }
 
     /// <summary>New status. Must be "Active" or "Inactive".</summary>
     public string Status { get; set; } = "Active";

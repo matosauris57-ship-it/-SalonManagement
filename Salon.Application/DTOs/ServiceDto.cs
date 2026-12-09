@@ -1,4 +1,4 @@
-﻿namespace Salon.Application.DTOs.Services;
+namespace Salon.Application.DTOs.Services;
 
 /// <summary>
 /// Read model returned to API consumers for all service queries.
@@ -20,6 +20,9 @@ public class ServiceDto
 
     /// <summary>Selling price.</summary>
     public decimal BasePrice { get; set; }
+
+    /// <summary>Percent of one loyalty star granted when the service is completed. 0 to 100.</summary>
+    public int StarPercent { get; set; }
 
     /// <summary>Active or Inactive.</summary>
     public string Status { get; set; } = "Active";

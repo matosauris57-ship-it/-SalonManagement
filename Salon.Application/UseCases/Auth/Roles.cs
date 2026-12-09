@@ -13,6 +13,6 @@ public static class Roles
     /// <summary>Can manage bookings. Cannot manage staff, services, or users.</summary>
     public const string Reception = "Reception";
 
-    /// <summary>Read-only access to their own schedule.</summary>
+    /// <summary>Stylist login. Sees their own agenda unless the profile allows the whole team.</summary>
     public const string Staff = "Staff";
 }

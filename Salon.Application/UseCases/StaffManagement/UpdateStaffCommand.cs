@@ -32,5 +32,8 @@
         /// Pass an empty list to remove all restrictions (staff can do all services).
         /// </summary>
         public List<int> Specialisations { get; set; } = new();
+
+        /// <summary>When true, the stylist login sees the whole team's appointments.</summary>
+        public bool SeesAll { get; set; }
     }
 }

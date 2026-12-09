@@ -1,14 +1,17 @@
-﻿using System.Threading.RateLimiting;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using Salon.API.Authorization;
 using Salon.API.Email;
 using Salon.API.Hosting;
+using Salon.API.Messaging;
+using Salon.API.Security;
 using Salon.API.Middleware;
 using Salon.API.Scheduling;
 using Salon.Application.Auth;
 using Salon.Application.Email;
+using Salon.Application.Messaging;
 using Salon.Application.Scheduling;
 using Salon.Application;
 using Salon.Application.Security;
@@ -38,6 +41,9 @@ try
     builder.Services.AddSingleton<ISalonHours, SalonHoursStore>();
     builder.Services.AddSingleton<IEmailTemplateStore, EmailTemplateStore>();
     builder.Services.AddScoped<IBookingMailer, SmtpBookingMailer>();
+    builder.Services.AddSingleton(builder.Configuration.GetSection("WhatsApp").Get<WhatsAppSettings>() ?? new WhatsAppSettings());
+    builder.Services.AddHttpClient<IWhatsAppSender, MetaWhatsAppSender>();
+    builder.Services.AddSingleton<PublicActionQuota>();
     builder.Services.AddSingleton<IRolePermissionStore, RolePermissionStore>();
 
     builder.Services.AddRateLimiter(options =>
@@ -52,9 +58,19 @@ try
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0
                 }));
+        options.AddPolicy("looks", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 8,
+                    Window = TimeSpan.FromMinutes(10),
+                    QueueLimit = 0
+                }));
     });
 
     builder.Services.AddHostedService<FrontendDevServerHostedService>();
+    builder.Services.AddHostedService<BirthdayMailHostedService>();
     builder.Services.AddControllers();
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(options =>

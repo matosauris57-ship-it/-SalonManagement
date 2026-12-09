@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Salon.Domain.Entities;
 
@@ -19,7 +19,10 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.Email).HasMaxLength(256);
         builder.Property(c => c.Notes).HasMaxLength(2000);
         builder.Property(c => c.DateOfBirth).IsRequired(false);
+        builder.Property(c => c.BirthdayMailYear).IsRequired(false);
         builder.Property(c => c.LastVisitAt).IsRequired(false);
+        builder.Property(c => c.LoyaltyGiftsRedeemed).IsRequired().HasDefaultValue(0);
+        builder.Property(c => c.LoyaltyPointsSpent).IsRequired().HasDefaultValue(0);
 
         // Unique email when provided
         builder.HasIndex(c => c.Email).IsUnique().HasFilter("[Email] IS NOT NULL");

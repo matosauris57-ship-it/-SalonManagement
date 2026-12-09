@@ -1,5 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Salon.Domain.Entities;
+using Salon.Domain.Enums;
 using Salon.Domain.Interfaces;
 using Salon.Infrastructure.Persistence;
 
@@ -86,6 +87,30 @@ public class CustomerRepository : ICustomerRepository
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.Phone == phone.Trim());
 
+    public async Task<Customer?> FindByPhoneDigitsAsync(string digits)
+    {
+        if (digits.Length < 8)
+            return null;
+
+        var exact = await _context.Customers.FirstOrDefaultAsync(c =>
+            c.Phone.Replace(" ", "").Replace("-", "").Replace(".", "").Replace("+", "") == digits);
+        if (exact is not null || digits.Length < 9)
+            return exact;
+
+        return await _context.Customers.FirstOrDefaultAsync(c =>
+            c.Phone.Replace(" ", "").Replace("-", "").Replace(".", "").Replace("+", "").EndsWith(digits));
+    }
+
+    public async Task<int> SumLoyaltyPercentAsync(int customerId)
+        => await (
+            from booking in _context.Bookings.IgnoreQueryFilters()
+            join service in _context.Services.IgnoreQueryFilters() on booking.ServiceId equals service.Id
+            where booking.CustomerId == customerId
+                  && !booking.IsDeleted
+                  && booking.Status == BookingStatus.Completed
+            select (int?)(booking.LoyaltyStarPercent ?? service.StarPercent)
+        ).SumAsync(value => value ?? 0);
+
     /// <inheritdoc />
     public async Task UpdateAsync(Customer customer)
     {
@@ -105,4 +130,47 @@ public class CustomerRepository : ICustomerRepository
         => await _context.Customers
             .AsNoTracking()
             .ToListAsync();
+
+    public async Task<IReadOnlyList<MailRecipient>> ListEmailRecipientsAsync()
+        => await _context.Customers
+            .AsNoTracking()
+            .Where(c => c.Email != null && c.Email != "")
+            .Select(c => new MailRecipient(c.Id, c.FirstName, c.Email!))
+            .ToListAsync();
+
+    public async Task<IReadOnlyList<MailRecipient>> ListDueBirthdaysAsync(DateTime today)
+    {
+        var days = new List<int> { today.Day };
+        if (today.Month == 2 && today.Day == 28 && !DateTime.IsLeapYear(today.Year))
+            days.Add(29);
+
+        return await _context.Customers
+            .AsNoTracking()
+            .Where(c => c.Email != null && c.Email != ""
+                && c.DateOfBirth != null
+                && c.DateOfBirth.Value.Month == today.Month
+                && days.Contains(c.DateOfBirth.Value.Day)
+                && (c.BirthdayMailYear == null || c.BirthdayMailYear < today.Year))
+            .Select(c => new MailRecipient(c.Id, c.FirstName, c.Email!))
+            .ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<BirthdayPerson>> ListBirthdaysAsync()
+        => await _context.Customers
+            .AsNoTracking()
+            .Where(c => c.DateOfBirth != null)
+            .OrderBy(c => c.LastName)
+            .Select(c => new BirthdayPerson(
+                c.Id, c.FirstName, c.LastName, c.Email, c.DateOfBirth!.Value, c.BirthdayMailYear))
+            .ToListAsync();
+
+    public async Task MarkBirthdayMailAsync(IReadOnlyCollection<int> customerIds, int year)
+    {
+        if (customerIds.Count == 0)
+            return;
+
+        await _context.Customers
+            .Where(c => customerIds.Contains(c.Id))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.BirthdayMailYear, year));
+    }
 }

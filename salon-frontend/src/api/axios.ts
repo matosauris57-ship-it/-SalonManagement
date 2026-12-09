@@ -60,6 +60,7 @@ async function refreshAccessToken(): Promise<string | null> {
     expiresAt: data.expiresAt,
     refreshTokenExpiresAt: data.refreshTokenExpiresAt,
     permissions: Array.isArray(data.permissions) ? data.permissions : getPermissions() ?? undefined,
+    seesAll: data.seesAll === true,
   });
 
   return data.token as string;

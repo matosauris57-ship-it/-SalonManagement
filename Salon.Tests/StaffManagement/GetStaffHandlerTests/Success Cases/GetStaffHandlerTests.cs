@@ -13,7 +13,11 @@ namespace Salon.Tests.StaffManagement.GetStaffHandlerTests.Success_Cases
         private readonly GetStaffHandler _handler;
 
         public GetStaffHandlerTests()
-            => _handler = new GetStaffHandler(_staffRepo.Object);
+        {
+            var current = new Mock<ICurrentUserService>();
+            current.Setup(c => c.Role).Returns("Owner");
+            _handler = new GetStaffHandler(_staffRepo.Object, new StaffAccess(current.Object, _staffRepo.Object));
+        }
 
         [Fact]
         public async Task Handle_WithStaff_ReturnsMappedDtos()

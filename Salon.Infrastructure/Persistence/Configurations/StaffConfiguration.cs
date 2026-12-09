@@ -18,6 +18,7 @@ public class StaffConfiguration : IEntityTypeConfiguration<Staff>
         builder.Property(s => s.Phone).HasMaxLength(20);
         builder.Property(s => s.Email).HasMaxLength(256);
         builder.Property(s => s.Role).IsRequired().HasMaxLength(50);
+        builder.Property(s => s.SeesAll).IsRequired().HasDefaultValue(false);
         builder.Property(s => s.Status).IsRequired().HasMaxLength(20);
         builder.Property(s => s.Specialisations).HasMaxLength(500);
 

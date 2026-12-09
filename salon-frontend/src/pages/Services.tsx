@@ -12,6 +12,7 @@ interface Service {
   description: string;
   durationMinutes: number;
   basePrice: number;
+  starPercent: number;
   status: string;   // Active | Inactive
 }
 
@@ -32,6 +33,7 @@ export default function Services() {
     description:     "",
     durationMinutes: 30,
     basePrice:       0,
+    starPercent:     "",
     status:          "Active",
   });
 
@@ -50,7 +52,7 @@ export default function Services() {
   const openAdd = () => {
     setEditingId(null);
     setError(null);
-    setForm({ name: "", description: "", durationMinutes: 30, basePrice: 0, status: "Active" });
+    setForm({ name: "", description: "", durationMinutes: 30, basePrice: 0, starPercent: "", status: "Active" });
     setModalOpen(true);
   };
 
@@ -62,6 +64,7 @@ export default function Services() {
       description:     service.description,
       durationMinutes: service.durationMinutes,
       basePrice:       service.basePrice,
+      starPercent:     String(service.starPercent ?? 0),
       status:          service.status,
     });
     setModalOpen(true);
@@ -82,16 +85,26 @@ export default function Services() {
     e.preventDefault();
     setError(null);
 
+    const starPercent = Number(form.starPercent);
+    if (!Number.isInteger(starPercent) || starPercent < 0 || starPercent > 100) {
+      setError("El porcentaje de la estrellita debe ser un número entero entre 0 y 100.");
+      return;
+    }
+
+    const payload = {
+      name:            form.name,
+      description:     form.description,
+      durationMinutes: form.durationMinutes,
+      basePrice:       form.basePrice,
+      starPercent,
+      status:          form.status,
+    };
+
     try {
       if (editingId) {
-        await api.put(`/services/${editingId}`, form);
+        await api.put(`/services/${editingId}`, payload);
       } else {
-        await api.post("/services", {
-          name:            form.name,
-          description:     form.description,
-          durationMinutes: form.durationMinutes,
-          basePrice:       form.basePrice,
-        });
+        await api.post("/services", payload);
       }
       setModalOpen(false);
       fetchServices();
@@ -123,6 +136,7 @@ export default function Services() {
             <th className="py-3 px-4">Nombre</th>
             <th className="py-3 px-4">Duración</th>
             <th className="py-3 px-4">Precio</th>
+            <th className="py-3 px-4">Estrellita</th>
             <th className="py-3 px-4">Estado</th>
             {canAct && <th className="py-3 px-4">Acciones</th>}
           </tr>
@@ -133,6 +147,7 @@ export default function Services() {
               <td className="py-3 px-4 font-medium">{s.name}</td>
               <td className="py-3 px-4 text-sm">{s.durationMinutes} min</td>
               <td className="py-3 px-4 text-sm">R {s.basePrice.toFixed(2)}</td>
+              <td className="py-3 px-4 text-sm">{s.starPercent ?? 0} %</td>
               <td className="py-3 px-4">
                 <span className={`text-xs px-2 py-1 rounded-full font-medium ${
                   s.status === "Active"
@@ -166,7 +181,7 @@ export default function Services() {
           ))}
           {services.length === 0 && (
             <tr>
-              <td colSpan={5} className="py-8 text-center text-gray-400 text-sm">
+              <td colSpan={canAct ? 6 : 5} className="py-8 text-center text-gray-400 text-sm">
                 Aún no hay servicios. Pulsa «Añadir servicio» para crear uno.
               </td>
             </tr>
@@ -233,6 +248,26 @@ export default function Services() {
                     required
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1" htmlFor="star-percent">
+                  Estrellita al terminar (%) *
+                </label>
+                <input
+                  id="star-percent"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={1}
+                  className="w-full border p-2 rounded"
+                  value={form.starPercent}
+                  onChange={e => setForm({ ...form, starPercent: e.target.value })}
+                  required
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  Porcentaje de una estrellita que suma el cliente cuando se completa este servicio. 100 % llena una estrellita.
+                </p>
               </div>
 
               {editingId && (

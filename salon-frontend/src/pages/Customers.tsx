@@ -52,6 +52,8 @@ interface CustomerProfile {
   daysSinceLastVisit: number | null;
   recentBookings: BookingHistory[];
   workHistory?: BookingHistory[];
+  loyaltyStars: number;
+  giftReady: boolean;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────
@@ -89,6 +91,7 @@ export default function Customers() {
   const canCreate = can("clientes.crear");
   const canEdit = can("clientes.editar");
   const canDelete = can("clientes.eliminar");
+  const canRedeem = can("fidelidad.canjear");
   const canAct = canCreate || canEdit || canDelete;
 
   // List state
@@ -102,6 +105,8 @@ export default function Customers() {
   const [selectedId,      setSelectedId]      = useState<number | null>(null);
   const [profile,         setProfile]         = useState<CustomerProfile | null>(null);
   const [profileLoading,  setProfileLoading]  = useState(false);
+  const [redeeming,       setRedeeming]       = useState(false);
+  const [redeemError,     setRedeemError]     = useState<string | null>(null);
 
   // Add/Edit modal
   const [modalOpen,       setModalOpen]       = useState(false);
@@ -215,12 +220,29 @@ export default function Customers() {
 
     setProfileLoading(true);
     setEditingNotes(false);
+    setRedeemError(null);
     setViewer(null);
     api.get<CustomerProfile>(`/customers/${selectedId}/profile`)
       .then(res => setProfile(res.data))
       .finally(() => setProfileLoading(false));
     loadPhotos(selectedId);
   }, [selectedId, loadPhotos, revokePhotoUrls]);
+
+  const handleRedeem = async () => {
+    if (!selectedId) return;
+    setRedeeming(true);
+    setRedeemError(null);
+    try {
+      await api.post(`/loyalty/${selectedId}/redeem`);
+      const res = await api.get<CustomerProfile>(`/customers/${selectedId}/profile`);
+      setProfile(res.data);
+    } catch (error: unknown) {
+      const data = (error as { response?: { data?: { error?: string } } }).response?.data;
+      setRedeemError(data?.error ?? "No se pudo canjear el lavado.");
+    } finally {
+      setRedeeming(false);
+    }
+  };
 
   const handleAddPhoto = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -689,6 +711,26 @@ export default function Customers() {
                   <p className="mt-2 text-xs text-red-500 font-medium">
                     Cliente inactivo: la última visita fue hace más de 90 días
                   </p>
+                )}
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <p className="text-sm m-0" style={{ color: "var(--ink)" }}>
+                    Estrellitas: <strong>{(profile.loyaltyStars ?? 0).toLocaleString("es-ES")}</strong> / 10
+                    {profile.giftReady ? " · lavado listo" : ""}
+                  </p>
+                  {profile.giftReady && canRedeem && (
+                    <button
+                      type="button"
+                      disabled={redeeming}
+                      onClick={() => void handleRedeem()}
+                      className="rounded-full px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                      style={{ background: "var(--accent, #6b4f3a)" }}
+                    >
+                      {redeeming ? "Canjeando…" : "Canjear lavado"}
+                    </button>
+                  )}
+                </div>
+                {redeemError && (
+                  <p className="mt-2 text-xs m-0" style={{ color: "var(--bad)" }}>{redeemError}</p>
                 )}
               </div>
 

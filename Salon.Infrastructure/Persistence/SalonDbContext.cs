@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Salon.Domain.Common;
 using Salon.Domain.Entities;
@@ -48,7 +48,17 @@ public class SalonDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<DailyReconciliation> DailyReconciliations => Set<DailyReconciliation>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<Plan> Plans => Set<Plan>();
+    public DbSet<LookPost> LookPosts => Set<LookPost>();
+    public DbSet<AccessCode> AccessCodes => Set<AccessCode>();
     public DbSet<PlanService> PlanServices => Set<PlanService>();
+    public DbSet<BlogCategory> BlogCategories => Set<BlogCategory>();
+    public DbSet<BlogPost> BlogPosts => Set<BlogPost>();
+    public DbSet<BlogComment> BlogComments => Set<BlogComment>();
+    public DbSet<BlogSetting> BlogSettings => Set<BlogSetting>();
+    public DbSet<RewardOffer> RewardOffers => Set<RewardOffer>();
+    public DbSet<RewardRedemption> RewardRedemptions => Set<RewardRedemption>();
+    public DbSet<RewardSession> RewardSessions => Set<RewardSession>();
+    public DbSet<Promotion> Promotions => Set<Promotion>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {

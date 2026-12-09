@@ -1,4 +1,4 @@
-﻿using Salon.Domain.Common;
+using Salon.Domain.Common;
 using Salon.Domain.Entities;
 using Salon.Domain.Interfaces;
 
@@ -11,15 +11,18 @@ namespace Salon.Application.UseCases.Bookings
     public class CompleteBookingHandler
     {
         private readonly IBookingRepository _bookingRepository;
+        private readonly IServiceRepository _services;
         private readonly IAuditLogRepository _auditLog;
         private readonly ICurrentUserService _currentUser;
 
         public CompleteBookingHandler(
             IBookingRepository bookingRepository,
+            IServiceRepository services,
             IAuditLogRepository auditLog,
             ICurrentUserService currentUser)
         {
             _bookingRepository = bookingRepository;
+            _services = services;
             _auditLog = auditLog;
             _currentUser = currentUser;
         }
@@ -35,6 +38,8 @@ namespace Salon.Application.UseCases.Bookings
                 ?? throw new NotFoundException("Booking", bookingId);
 
             booking.Complete();
+            var service = await _services.GetByIdAsync(booking.ServiceId);
+            booking.RememberLoyalty(service?.StarPercent ?? 0);
             await _bookingRepository.UpdateAsync(booking);
 
             await _auditLog.AddAsync(new AuditLog(

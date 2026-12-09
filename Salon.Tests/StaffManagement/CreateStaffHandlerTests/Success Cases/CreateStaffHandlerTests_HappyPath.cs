@@ -13,6 +13,7 @@ namespace Salon.Tests.StaffManagement.CreateStaffHandlerTests.Success_Cases
         private readonly Mock<IStaffScheduleRepository> _scheduleRepo = new();
         private readonly Mock<IAuditLogRepository> _auditLog = new();
         private readonly Mock<ICurrentUserService> _currentUser = new();
+        private readonly Mock<IStaffLoginService> _logins = new();
         private readonly CreateStaffHandler _handler;
 
         public CreateStaffHandlerTests_HappyPath()
@@ -25,11 +26,14 @@ namespace Salon.Tests.StaffManagement.CreateStaffHandlerTests.Success_Cases
                 .Setup(r => r.AddAsync(It.IsAny<StaffSchedule>()))
                 .Returns(Task.CompletedTask);
 
+            _logins.Setup(s => s.EnsureAsync(It.IsAny<string?>())).ReturnsAsync((string?)null);
+
             _handler = new CreateStaffHandler(
                 _staffRepo.Object,
                 _scheduleRepo.Object,
                 _auditLog.Object,
-                _currentUser.Object);
+                _currentUser.Object,
+                _logins.Object);
         }
 
         [Fact]

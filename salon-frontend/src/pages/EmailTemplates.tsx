@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import api from "../api/axios";
 import { can } from "../auth/permissions";
 
-type Purpose = "Saved" | "Confirmed";
+type Purpose = "Saved" | "Confirmed" | "Updated" | "Cancelled" | "Requested" | "Birthday" | "Offer";
 
 interface Template {
   id: string;
@@ -42,6 +42,11 @@ interface Draft {
 const PURPOSE_LABEL: Record<Purpose, string> = {
   Saved: "Cita guardada",
   Confirmed: "Cita confirmada",
+  Updated: "Cita cambiada",
+  Cancelled: "Cita cancelada",
+  Requested: "Solicitud del sitio",
+  Birthday: "Cumpleaños",
+  Offer: "Oferta",
 };
 
 const VARIABLES: { token: string; label: string }[] = [
@@ -53,6 +58,9 @@ const VARIABLES: { token: string; label: string }[] = [
   { token: "{{horaFin}}", label: "Hora de fin" },
   { token: "{{precio}}", label: "Precio" },
   { token: "{{notas}}", label: "Notas" },
+  { token: "{{oferta}}", label: "Oferta" },
+  { token: "{{detalle}}", label: "Detalle de la oferta" },
+  { token: "{{vigencia}}", label: "Vigencia" },
 ];
 
 const SAMPLE: Record<string, string> = {
@@ -64,6 +72,9 @@ const SAMPLE: Record<string, string> = {
   "{{horaFin}}": "11:00",
   "{{precio}}": "R 45.00",
   "{{notas}}": "Sin productos extra",
+  "{{oferta}}": "Corte de media mañana",
+  "{{detalle}}": "20 % de lunes a jueves",
+  "{{vigencia}}": "Hasta el 31/12/2026",
 };
 
 const SUGGESTED: Record<Purpose, { subject: string; body: string }> = {
@@ -74,6 +85,26 @@ const SUGGESTED: Record<Purpose, { subject: string; body: string }> = {
   Confirmed: {
     subject: "Tu cita está confirmada",
     body: "Hola {{cliente}},\n\nTu cita ya está confirmada.\n\nServicio: {{servicio}}\nProfesional: {{profesional}}\nFecha: {{fecha}}\nHora: {{hora}} a {{horaFin}}\nPrecio: {{precio}}\n\nSi necesitas cambiarla, responde a este correo.",
+  },
+  Updated: {
+    subject: "Tu cita cambió",
+    body: "Hola {{cliente}},\n\nCambiamos los datos de tu cita.\n\nServicio: {{servicio}}\nProfesional: {{profesional}}\nFecha: {{fecha}}\nHora: {{hora}} a {{horaFin}}\nPrecio: {{precio}}\n\nSi esta hora no te sirve, responde a este correo.",
+  },
+  Cancelled: {
+    subject: "Tu cita quedó cancelada",
+    body: "Hola {{cliente}},\n\nCancelamos esta cita:\n\nServicio: {{servicio}}\nProfesional: {{profesional}}\nFecha: {{fecha}}\nHora: {{hora}} a {{horaFin}}\n\nSi quieres otra hora, responde a este correo.",
+  },
+  Requested: {
+    subject: "Recibimos tu solicitud de cita",
+    body: "Hola {{cliente}},\n\nRecibimos tu solicitud. Todavía no es una cita confirmada. Te escribiremos para acordar la hora.\n\nServicio: {{servicio}}\nFecha preferida: {{fecha}}\nHora preferida: {{hora}}",
+  },
+  Birthday: {
+    subject: "Feliz cumpleaños, {{cliente}}",
+    body: "Hola {{cliente}},\n\nEl equipo del salón te desea un feliz cumpleaños.\n\nSi quieres celebrarlo con un rato para ti, responde a este correo y te buscamos hora.",
+  },
+  Offer: {
+    subject: "Nueva oferta: {{oferta}}",
+    body: "Hola {{cliente}},\n\nTenemos una oferta para ti: {{oferta}}.\n\n{{detalle}}\n\nVigencia: {{vigencia}}\n\nSi te interesa, responde a este correo o pasa por el salón.",
   },
 };
 
@@ -214,8 +245,8 @@ export default function EmailTemplates() {
             Correos
           </h2>
           <p className="text-sm mt-1 mb-0" style={{ color: "var(--muted)" }}>
-            La plantilla activa de «Cita guardada» se envía al crear la cita. La de «Cita confirmada», al confirmarla.
-            Si el cliente no tiene correo, no se envía nada.
+            Se avisa al guardar, confirmar, cambiar o cancelar una cita, en el cumpleaños y al crear una oferta.
+            Hace falta que el cliente tenga correo y que el servidor esté configurado.
           </p>
         </div>
         {canEdit && (
@@ -289,6 +320,11 @@ export default function EmailTemplates() {
                 >
                   <option value="Saved">Se guarda la cita</option>
                   <option value="Confirmed">Se confirma la cita</option>
+                  <option value="Updated">Se cambia la cita</option>
+                  <option value="Cancelled">Se cancela la cita</option>
+                  <option value="Requested">Llega una solicitud del sitio</option>
+                  <option value="Birthday">Es el cumpleaños</option>
+                  <option value="Offer">Se crea una oferta</option>
                 </select>
               </label>
               <label className="salon-field">

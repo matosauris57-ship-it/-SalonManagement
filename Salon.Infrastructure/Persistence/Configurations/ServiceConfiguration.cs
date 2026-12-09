@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Salon.Domain.Entities;
 
@@ -14,6 +14,7 @@ public class ServiceConfiguration : IEntityTypeConfiguration<Service>
         builder.Property(s => s.Description).HasMaxLength(1000);
         builder.Property(s => s.DurationMinutes).IsRequired();
         builder.Property(s => s.BasePrice).HasPrecision(18, 2).IsRequired();
+        builder.Property(s => s.StarPercent).IsRequired().HasDefaultValue(0);
         builder.Property(s => s.Status).IsRequired().HasMaxLength(20);
 
         builder.Property(s => s.CreatedAt).IsRequired();

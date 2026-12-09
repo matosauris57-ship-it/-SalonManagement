@@ -14,17 +14,20 @@ public class LoginHandler
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITokenService _tokenService;
     private readonly IRolePermissionStore _permissions;
+    private readonly Domain.Interfaces.IStaffRepository _staff;
 
     public LoginHandler(
         Domain.Interfaces.IUserRepository userRepository,
         IPasswordHasher passwordHasher,
         ITokenService tokenService,
-        IRolePermissionStore permissions)
+        IRolePermissionStore permissions,
+        Domain.Interfaces.IStaffRepository staff)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
         _permissions = permissions;
+        _staff = staff;
     }
 
     public async Task<LoginResult> Handle(LoginCommand command)
@@ -58,10 +61,20 @@ public class LoginHandler
         await _userRepository.SaveChangesAsync();
 
         var tokens = _tokenService.CreateTokenPair(user);
-        return LoginResult.Success(Map(tokens, _permissions));
+        var seesAll = await SeesAllAsync(user.Role, user.Email);
+        return LoginResult.Success(Map(tokens, _permissions, seesAll));
     }
 
-    internal static LoginResponse Map(TokenPair tokens, IRolePermissionStore permissions) => new()
+    private async Task<bool> SeesAllAsync(string role, string email)
+    {
+        if (!string.Equals(role, Roles.Staff, StringComparison.Ordinal))
+            return true;
+
+        var profile = await _staff.GetByEmailAsync(email);
+        return profile is not null && !profile.IsDeleted && profile.SeesAll;
+    }
+
+    internal static LoginResponse Map(TokenPair tokens, IRolePermissionStore permissions, bool seesAll = true) => new()
     {
         Token = tokens.AccessToken,
         RefreshToken = tokens.RefreshToken,
@@ -71,6 +84,7 @@ public class LoginHandler
         RefreshTokenExpiresAt = tokens.RefreshTokenExpiresAt,
         MustChangePassword = tokens.MustChangePassword,
         Permissions = permissions.Get(tokens.Role),
+        SeesAll = seesAll,
     };
 }
 
@@ -78,11 +92,16 @@ public class RefreshTokenHandler
 {
     private readonly ITokenService _tokenService;
     private readonly IRolePermissionStore _permissions;
+    private readonly Domain.Interfaces.IStaffRepository _staff;
 
-    public RefreshTokenHandler(ITokenService tokenService, IRolePermissionStore permissions)
+    public RefreshTokenHandler(
+        ITokenService tokenService,
+        IRolePermissionStore permissions,
+        Domain.Interfaces.IStaffRepository staff)
     {
         _tokenService = tokenService;
         _permissions = permissions;
+        _staff = staff;
     }
 
     public async Task<LoginResult> Handle(RefreshTokenCommand command)
@@ -93,7 +112,13 @@ public class RefreshTokenHandler
         try
         {
             var tokens = await _tokenService.RefreshAsync(command.RefreshToken);
-            return LoginResult.Success(LoginHandler.Map(tokens, _permissions));
+            var seesAll = true;
+            if (string.Equals(tokens.Role, Roles.Staff, StringComparison.Ordinal))
+            {
+                var profile = await _staff.GetByEmailAsync(tokens.Email);
+                seesAll = profile is not null && !profile.IsDeleted && profile.SeesAll;
+            }
+            return LoginResult.Success(LoginHandler.Map(tokens, _permissions, seesAll));
         }
         catch (DomainException ex)
         {

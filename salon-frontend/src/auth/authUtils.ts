@@ -9,6 +9,8 @@ export interface StoredAuth {
   refreshTokenExpiresAt?: string;
   /** Absent on sessions saved before permissions existed. */
   permissions?: string[];
+  /** Stylist login: false shows only their own appointments. */
+  seesAll?: boolean;
 }
 
 function isNonEmptyString(v: unknown): v is string {
@@ -38,6 +40,7 @@ function parseAuth(raw: string): StoredAuth | null {
       permissions: Array.isArray(auth.permissions)
         ? auth.permissions.filter(isNonEmptyString)
         : undefined,
+      seesAll: auth.seesAll === true,
     };
   } catch {
     return null;
@@ -84,6 +87,7 @@ export function saveAuth(auth: StoredAuth) {
     expiresAt: auth.expiresAt,
     refreshTokenExpiresAt: auth.refreshTokenExpiresAt,
     permissions: auth.permissions,
+    seesAll: auth.seesAll === true,
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized));
 }
@@ -106,6 +110,13 @@ export function getRefreshToken(): string | null {
 
 export function getUserRole(): string | null {
   return getStoredAuth()?.role ?? null;
+}
+
+/** Owner and reception always see the whole salon. A stylist does only when the profile says so. */
+export function seesAllData(): boolean {
+  const auth = getStoredAuth();
+  if (!auth || auth.role !== "Staff") return true;
+  return auth.seesAll === true;
 }
 
 export function getPermissions(): string[] | null {

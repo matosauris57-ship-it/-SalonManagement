@@ -1,4 +1,4 @@
-﻿namespace Salon.Application.UseCases.Services;
+namespace Salon.Application.UseCases.Services;
 
 /// <summary>
 /// Input for creating a new service. Owner role only.
@@ -16,4 +16,7 @@ public class CreateServiceCommand
 
     /// <summary>Selling price. Cannot be negative.</summary>
     public decimal BasePrice { get; set; }
+
+    /// <summary>Percent of one loyalty star granted when the service is completed. 0 to 100.</summary>
+    public int StarPercent { get; set; }
 }

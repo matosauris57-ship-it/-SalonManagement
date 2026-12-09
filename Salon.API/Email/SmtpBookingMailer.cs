@@ -106,6 +106,155 @@ public sealed class SmtpBookingMailer : IBookingMailer
         }
     }
 
+    public async Task SendVisitRequestAsync(VisitRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request is null)
+            throw new DomainException("Request is missing.", "Faltan los datos de la solicitud.");
+
+        var name = Clean(request.Name, 80);
+        var email = Clean(request.Email, 120);
+        var phone = Clean(request.Phone, 30);
+        var service = Clean(request.Service, 80);
+        var date = Clean(request.Date, 20);
+        var time = Clean(request.Time, 10);
+
+        if (name.Length < 2)
+            throw new DomainException("Name is required.", "Escribe tu nombre.");
+        if (!IsAddress(email))
+            throw new DomainException("Email is invalid.", "Escribe un correo válido.");
+
+        var plan = _templates.Plan(EmailPurpose.Requested);
+        if (!plan.SmtpReady)
+        {
+            throw new DomainException(
+                "SMTP is not configured.",
+                "Ahora no podemos recibir la solicitud por aquí. Llama al salón.");
+        }
+
+        var detail = $"""
+            {name} pidió una hora desde el sitio.
+
+            Correo: {email}
+            Teléfono: {(phone.Length == 0 ? "No lo dejó" : phone)}
+            Servicio: {(service.Length == 0 ? "No lo eligió" : service)}
+            Fecha preferida: {(date.Length == 0 ? "No la eligió" : date)}
+            Hora preferida: {(time.Length == 0 ? "No la eligió" : time)}
+
+            Esto todavía no es una cita. Confírmala en la agenda.
+            """;
+
+        try
+        {
+            using var salon = new MailMessage
+            {
+                From = new MailAddress(plan.FromAddress, plan.FromName),
+                Subject = $"Solicitud de cita de {name}",
+                Body = detail,
+                IsBodyHtml = false
+            };
+            salon.To.Add(new MailAddress(plan.FromAddress, plan.FromName));
+            salon.ReplyToList.Add(new MailAddress(email, name));
+            await SendAsync(plan, salon, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not DomainException && (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
+        {
+            _logger.LogWarning(ex, "No se pudo enviar la solicitud de cita al salón.");
+            throw new DomainException(
+                ex.Message,
+                "No se pudo enviar la solicitud. Revisa el servidor de correo en Configuración.");
+        }
+
+        try
+        {
+            var values = new Dictionary<string, string>
+            {
+                ["cliente"] = name,
+                ["servicio"] = service.Length == 0 ? "el servicio que elijas" : service,
+                ["fecha"] = date.Length == 0 ? "la fecha que acordemos" : date,
+                ["hora"] = time.Length == 0 ? "la hora que acordemos" : time,
+                ["telefono"] = phone
+            };
+            var subject = plan.Template is null
+                ? "Recibimos tu solicitud de cita"
+                : EmailTemplateRenderer.Apply(plan.Template.Subject, values);
+            var body = plan.Template is null
+                ? $"""
+                    Hola {name},
+
+                    Recibimos tu solicitud. Todavía no es una cita confirmada. Te escribiremos para acordar la hora.
+
+                    Servicio: {values["servicio"]}
+                    Fecha preferida: {values["fecha"]}
+                    Hora preferida: {values["hora"]}
+                    """
+                : EmailTemplateRenderer.Apply(plan.Template.Body, values);
+
+            using var guest = new MailMessage
+            {
+                From = new MailAddress(plan.FromAddress, plan.FromName),
+                Subject = subject,
+                Body = body,
+                IsBodyHtml = false
+            };
+            guest.To.Add(new MailAddress(email, name));
+            await SendAsync(plan, guest, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "La solicitud llegó al salón, pero no se pudo confirmar al visitante.");
+        }
+    }
+
+    public bool Ready(EmailPurpose purpose)
+    {
+        var plan = _templates.Plan(purpose);
+        return plan.Template is not null && plan.SmtpReady;
+    }
+
+    public async Task<bool> TrySendCustomerAsync(
+        EmailPurpose purpose,
+        string customerName,
+        string email,
+        IReadOnlyDictionary<string, string>? values,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsAddress(email))
+            return false;
+
+        var plan = _templates.Plan(purpose);
+        if (plan.Template is null || !plan.SmtpReady)
+            return false;
+
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["cliente"] = Clean(customerName, 80)
+        };
+        if (values is not null)
+        {
+            foreach (var pair in values)
+                map[pair.Key] = pair.Value ?? "";
+        }
+
+        try
+        {
+            using var message = new MailMessage
+            {
+                From = new MailAddress(plan.FromAddress, plan.FromName),
+                Subject = EmailTemplateRenderer.Apply(plan.Template.Subject, map),
+                Body = EmailTemplateRenderer.Apply(plan.Template.Body, map),
+                IsBodyHtml = false
+            };
+            message.To.Add(new MailAddress(email.Trim(), map["cliente"]));
+            await SendAsync(plan, message, cancellationToken);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "No se pudo enviar el correo de {Purpose} a {Email}.", purpose, email);
+            return false;
+        }
+    }
+
     public async Task SendTestAsync(string to, CancellationToken cancellationToken = default)
     {
         if (!IsAddress(to))
@@ -161,6 +310,12 @@ public sealed class SmtpBookingMailer : IBookingMailer
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         await client.SendMailAsync(message, timeout.Token);
+    }
+
+    private static string Clean(string? value, int max)
+    {
+        var text = (value ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return text.Length <= max ? text : text[..max];
     }
 
     private static bool IsAddress(string value)

@@ -1,4 +1,4 @@
-﻿using Salon.Domain.Entities;
+using Salon.Domain.Entities;
 
 namespace Salon.Domain.Interfaces;
 
@@ -44,7 +44,13 @@ public interface ICustomerRepository
     /// Returns a customer by their phone number, or null if not found.
     /// Used to check for duplicates before creating a new customer.
     /// </summary>
-    Task<Customer?> GetByPhoneAsync(string phone);                
+    Task<Customer?> GetByPhoneAsync(string phone);
+
+    /// <summary>Finds a customer by digits only, ignoring spaces and symbols. Prefers an exact match.</summary>
+    Task<Customer?> FindByPhoneDigitsAsync(string digits);
+
+    /// <summary>Sum of star percents earned on completed visits, across every branch.</summary>
+    Task<int> SumLoyaltyPercentAsync(int customerId);                
 
     /// <summary>Saves changes to an existing customer record.</summary>
     Task UpdateAsync(Customer customer);
@@ -53,4 +59,26 @@ public interface ICustomerRepository
     Task DeleteAsync(Customer customer);
 
     Task<IEnumerable<Customer>> GetAllAsync();
+
+    /// <summary>Clientes con correo, para avisar de una oferta.</summary>
+    Task<IReadOnlyList<MailRecipient>> ListEmailRecipientsAsync();
+
+    /// <summary>Cumpleaños de hoy a los que todavía no se les escribió este año.</summary>
+    Task<IReadOnlyList<MailRecipient>> ListDueBirthdaysAsync(DateTime today);
+
+    /// <summary>Clientes con fecha de nacimiento, para la lista de los próximos días.</summary>
+    Task<IReadOnlyList<BirthdayPerson>> ListBirthdaysAsync();
+
+    /// <summary>Marca el año del correo de cumpleaños en un solo guardado.</summary>
+    Task MarkBirthdayMailAsync(IReadOnlyCollection<int> customerIds, int year);
 }
+
+public sealed record MailRecipient(int Id, string FirstName, string Email);
+
+public sealed record BirthdayPerson(
+    int Id,
+    string FirstName,
+    string LastName,
+    string? Email,
+    DateTime DateOfBirth,
+    int? BirthdayMailYear);

@@ -1,4 +1,4 @@
-﻿using Salon.Domain.Common;
+using Salon.Domain.Common;
 
 namespace Salon.Domain.Entities;
 
@@ -39,6 +39,9 @@ public class Customer : AuditableEntity
     /// </summary>
     public DateTime? DateOfBirth { get; private set; }
 
+    /// <summary>Año en el que ya se envió el correo de cumpleaños. Evita repetirlo.</summary>
+    public int? BirthdayMailYear { get; private set; }
+
     // ── Salon-specific ────────────────────────────────────────────────
 
     /// <summary>
@@ -55,6 +58,15 @@ public class Customer : AuditableEntity
     /// Used for "lapsed customer" reports (not visited in 90+ days).
     /// </summary>
     public DateTime? LastVisitAt { get; private set; }
+
+    /// <summary>How many free washes have already been handed over at reception.</summary>
+    public int LoyaltyGiftsRedeemed { get; private set; }
+
+    /// <summary>
+    /// Percent-points already spent in the public shop. One star is 100.
+    /// The free wash and the shop share this pool.
+    /// </summary>
+    public int LoyaltyPointsSpent { get; private set; }
 
     // ── EF Core ───────────────────────────────────────────────────────
 
@@ -144,6 +156,51 @@ public class Customer : AuditableEntity
     {
         if (LastVisitAt == null || visitedAt > LastVisitAt)
             LastVisitAt = visitedAt;
+    }
+
+    /// <summary>
+    /// Hands over one free wash at reception. Ten stars leave the same pool the shop spends.
+    /// </summary>
+    public void RedeemGift(int earnedPercent)
+    {
+        if (IsDeleted)
+            throw new DomainException("Cannot update a deleted customer record.", "Esa ficha ya no está.");
+
+        if (AvailablePercent(earnedPercent) < 1000)
+            throw new DomainException("Gift is not ready.", "Todavía no llega a las diez estrellas.");
+
+        LoyaltyGiftsRedeemed++;
+    }
+
+    /// <summary>Spends shop points. <paramref name="percent"/> is the cost times 100.</summary>
+    public void SpendPoints(int percent, int earnedPercent)
+    {
+        if (IsDeleted)
+            throw new DomainException("Cannot update a deleted customer record.", "Esa ficha ya no está.");
+        if (percent <= 0)
+            throw new DomainException("Invalid cost.", "Ese premio no tiene un costo válido.");
+        if (AvailablePercent(earnedPercent) < percent)
+            throw new DomainException("Not enough points.", "No te alcanzan los puntos.");
+
+        checked
+        {
+            LoyaltyPointsSpent += percent;
+        }
+    }
+
+    /// <summary>Returns points when reception cancels a pending redemption.</summary>
+    public void RefundPoints(int percent)
+    {
+        if (percent <= 0)
+            return;
+
+        LoyaltyPointsSpent = Math.Max(0, LoyaltyPointsSpent - percent);
+    }
+
+    private int AvailablePercent(int earnedPercent)
+    {
+        var available = earnedPercent - LoyaltyGiftsRedeemed * 1000 - LoyaltyPointsSpent;
+        return available < 0 ? 0 : available;
     }
 
     // ── Computed properties ───────────────────────────────────────────

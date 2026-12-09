@@ -127,6 +127,37 @@ function extractError(err: unknown): string {
   return "No se pudo guardar la cita. Inténtalo de nuevo.";
 }
 
+function fromMinutes(total: number) {
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function blocksTime(booking: Booking, start: number, end: number) {
+  if (booking.status === "Cancelled") return false;
+  const bookingStart = toMinutes(booking.startTime);
+  const bookingEnd = toMinutes(booking.endTime);
+  return bookingStart < end && bookingEnd > start;
+}
+
+function freeRanges(dayBooks: Booking[]) {
+  const busy = dayBooks
+    .filter(b => b.status !== "Cancelled")
+    .map(b => [toMinutes(b.startTime), toMinutes(b.endTime)] as const)
+    .sort((a, b) => a[0] - b[0]);
+  const ranges: { start: string; end: string }[] = [];
+  let cursor = DAY_START * 60;
+  const close = DAY_END * 60;
+  for (const [start, end] of busy) {
+    const from = Math.max(start, cursor);
+    const to = Math.min(end, close);
+    if (from > cursor) ranges.push({ start: fromMinutes(cursor), end: fromMinutes(from) });
+    cursor = Math.max(cursor, to);
+  }
+  if (cursor < close) ranges.push({ start: fromMinutes(cursor), end: fromMinutes(close) });
+  return ranges;
+}
+
 function generateTimeSlots() {
   const slots: string[] = [];
   for (let h = DAY_START; h < DAY_END; h++) {
@@ -373,7 +404,7 @@ function MonthView({
 // ── Week View ──────────────────────────────────────────────────────
 function WeekView({
   monday, bookings, services, customers, today,
-  onSelectBooking, onSlotClick,
+  onSelectBooking, onDayClick, onSlotClick,
 }: {
   monday: Date;
   bookings: Booking[];
@@ -382,6 +413,7 @@ function WeekView({
   customers: Customer[];
   today: string;
   onSelectBooking: (b: Booking) => void;
+  onDayClick: (dateStr: string) => void;
   onSlotClick?: (dateStr: string, time: string) => void;
 }) {
   const days = weekDays(monday);
@@ -424,8 +456,12 @@ function WeekView({
           return (
             <div key={key} className="flex-1 min-w-[120px] border-r border-gray-100 last:border-r-0">
               {/* Day header */}
-              <div className={`h-14 border-b border-gray-100 flex flex-col items-center justify-center
-                ${isToday ? "bg-teal-50" : ""}`}>
+              <button
+                type="button"
+                onClick={() => onDayClick(key)}
+                className={`h-14 w-full border-b border-gray-100 flex flex-col items-center justify-center hover:bg-gray-50
+                ${isToday ? "bg-teal-50" : ""}`}
+              >
                 <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
                   {DAY_NAMES_SHORT[days.indexOf(day)]}
                 </span>
@@ -433,7 +469,7 @@ function WeekView({
                   ${isToday ? "text-teal-600" : "text-gray-800"}`}>
                   {day.getDate()}
                 </span>
-              </div>
+              </button>
 
               {/* Time grid */}
               <div className="relative">
@@ -495,6 +531,109 @@ function WeekView({
   );
 }
 
+function DayView({
+  day, bookings, services, customers, staffList, today, onSelectBooking, onSlotClick,
+}: {
+  day: Date;
+  bookings: Booking[];
+  services: Service[];
+  customers: Customer[];
+  staffList: StaffMember[];
+  today: string;
+  onSelectBooking: (b: Booking) => void;
+  onSlotClick?: (dateStr: string, time: string) => void;
+}) {
+  const key = dateKey(day);
+  const isToday = key === today;
+  const dayBooks = bookings.filter(b => b.bookingDate.substring(0, 10) === key);
+  const dayStart = DAY_START * 60;
+  const open = freeRanges(dayBooks);
+  const weekday = DAY_NAMES_SHORT[(day.getDay() + 6) % 7];
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className={`px-4 py-3 border-b border-gray-100 ${isToday ? "bg-teal-50" : ""}`}>
+        <p className="text-sm font-semibold text-gray-800">
+          {weekday} {day.getDate()} {MONTH_NAMES[day.getMonth()]}
+        </p>
+        <p className="text-xs text-gray-500 mt-1">
+          {open.length === 0
+            ? "No quedan huecos libres entre las 08:00 y las 19:00."
+            : `Libre: ${open.map(r => `${r.start}–${r.end}`).join(", ")}`}
+        </p>
+      </div>
+      <div className="flex">
+        <div className="flex-shrink-0 w-16 border-r border-gray-100">
+          {TIME_SLOTS.map(slot => (
+            <div
+              key={slot}
+              className="border-b border-gray-50 flex items-start justify-end pr-2 pt-1"
+              style={{ height: `${SLOT_HEIGHT}px` }}
+            >
+              {slot.endsWith(":00") && (
+                <span className="text-[10px] text-gray-400 font-mono">{slot}</span>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="relative flex-1">
+          {TIME_SLOTS.map(slot => {
+            const start = toMinutes(slot);
+            const free = !dayBooks.some(b => blocksTime(b, start, start + SLOT_MINUTES));
+            return (
+              <div
+                key={slot}
+                className={`border-b ${slot.endsWith(":00") ? "border-gray-100" : "border-gray-50"} ${free ? "bg-emerald-50/40" : ""} ${free && onSlotClick ? "cursor-pointer" : ""}`}
+                style={{ height: `${SLOT_HEIGHT}px` }}
+                onClick={free && onSlotClick ? () => onSlotClick(key, slot) : undefined}
+                title={free && onSlotClick ? `Agendar a las ${slot}` : undefined}
+              >
+                {free && (
+                  <span className="text-[10px] text-emerald-700/70 pl-2 pt-1 inline-block">Libre</span>
+                )}
+              </div>
+            );
+          })}
+          {placeOverlapping(dayBooks).map(({ booking: b, col, cols }) => {
+            const startMins = toMinutes(b.startTime);
+            const endMins = toMinutes(b.endTime);
+            const topPx = ((startMins - dayStart) / SLOT_MINUTES) * SLOT_HEIGHT;
+            const heightPx = Math.max(((endMins - startMins) / SLOT_MINUTES) * SLOT_HEIGHT - 2, 20);
+            const color = STATUS_BLOCK[b.status] ?? "bg-gray-400 text-white";
+            const customer = customers.find(c => c.id === b.customerId);
+            const service = services.find(s => s.id === b.serviceId);
+            const staff = staffList.find(s => s.id === b.staffId);
+            return (
+              <button
+                key={b.id}
+                type="button"
+                className={`absolute ${color} rounded-md px-2 py-1 overflow-hidden text-left hover:opacity-90 shadow-sm`}
+                style={{
+                  top: `${topPx}px`,
+                  height: `${heightPx}px`,
+                  left: `calc(${(col / cols) * 100}% + 4px)`,
+                  width: `calc(${100 / cols}% - 8px)`,
+                  zIndex: 1,
+                }}
+                onClick={() => onSelectBooking(b)}
+              >
+                <p className="text-xs font-bold truncate">
+                  {formatTime(b.startTime)}–{formatTime(b.endTime)} · {service?.name ?? "Servicio"}
+                </p>
+                {heightPx > 32 && (
+                  <p className="text-[11px] opacity-90 truncate">
+                    {customer?.fullName ?? "Cliente"} · {staff?.fullName ?? "Profesional"}
+                  </p>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Main Calendar ──────────────────────────────────────────────────
 export default function Calendar() {
   const canFilterStaff = can("profesionales.ver");
@@ -502,7 +641,7 @@ export default function Calendar() {
   const now   = new Date();
   const today = dateKey(now);
 
-  const [view,          setView]          = useState<"month" | "week">("month");
+  const [view,          setView]          = useState<"month" | "week" | "day">("month");
   const [currentDate,   setCurrentDate]   = useState(new Date());
   const [bookings,      setBookings]      = useState<Booking[]>([]);
   const [staffList,     setStaffList]     = useState<StaffMember[]>([]);
@@ -568,7 +707,8 @@ export default function Calendar() {
     setCurrentDate(prev => {
       const d = new Date(prev);
       if (view === "month") d.setMonth(d.getMonth() + dir);
-      else d.setDate(d.getDate() + 7 * dir);
+      else if (view === "week") d.setDate(d.getDate() + 7 * dir);
+      else d.setDate(d.getDate() + dir);
       return d;
     });
   };
@@ -615,15 +755,9 @@ export default function Calendar() {
     setScheduleOpen(true);
   };
 
-  // A day click stays on the agenda and opens the booking form for that date.
   const handleDayClick = (dateStr: string) => {
-    const day = parseLocalDate(dateStr);
-    setCurrentDate(day);
-    if (canCreate) {
-      openSchedule(dateStr, "09:00");
-      return;
-    }
-    setView("week");
+    setCurrentDate(parseLocalDate(dateStr));
+    setView("day");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -662,7 +796,9 @@ export default function Calendar() {
   // ── Header label ────────────────────────────────────────────────
   const headerLabel = view === "month"
     ? `${MONTH_NAMES[currentDate.getMonth()]} ${currentDate.getFullYear()}`
-    : (() => {
+    : view === "day"
+      ? currentDate.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+      : (() => {
         const mon = weekStart(currentDate);
         const sun = new Date(mon); sun.setDate(sun.getDate() + 6);
         return `${mon.getDate()} ${MONTH_NAMES[mon.getMonth()]} – ${sun.getDate()} ${MONTH_NAMES[sun.getMonth()]} ${sun.getFullYear()}`;
@@ -670,6 +806,10 @@ export default function Calendar() {
 
   // ── Count for the current period ────────────────────────────────
   const periodCount = (() => {
+    if (view === "day") {
+      const key = dateKey(currentDate);
+      return filteredBookings.filter(b => b.bookingDate.substring(0, 10) === key).length;
+    }
     if (view === "month") {
       return filteredBookings.filter(b =>
         new Date(b.bookingDate).getMonth()    === currentDate.getMonth() &&
@@ -745,7 +885,7 @@ export default function Calendar() {
 
           {/* View toggle */}
           <div className="flex bg-gray-100 rounded-lg p-1 gap-1">
-            {(["month", "week"] as const).map(v => (
+            {(["day", "week", "month"] as const).map(v => (
               <button
                 key={v}
                 onClick={() => setView(v)}
@@ -755,7 +895,7 @@ export default function Calendar() {
                     : "text-gray-500 hover:text-gray-700"
                   }`}
               >
-                {v === "month" ? "Mes" : "Semana"}
+                {v === "day" ? "Día" : v === "week" ? "Semana" : "Mes"}
               </button>
             ))}
           </div>
@@ -772,13 +912,25 @@ export default function Calendar() {
           onSelectBooking={setPopup}
           onDayClick={handleDayClick}
         />
-      ) : (
+      ) : view === "week" ? (
         <WeekView
           monday={weekStart(currentDate)}
           bookings={filteredBookings}
           staffList={staffList}
           services={services}
           customers={customers}
+          today={today}
+          onSelectBooking={setPopup}
+          onDayClick={handleDayClick}
+          onSlotClick={canCreate ? openSchedule : undefined}
+        />
+      ) : (
+        <DayView
+          day={currentDate}
+          bookings={filteredBookings}
+          services={services}
+          customers={customers}
+          staffList={staffList}
           today={today}
           onSelectBooking={setPopup}
           onSlotClick={canCreate ? openSchedule : undefined}
@@ -790,15 +942,15 @@ export default function Calendar() {
         {Object.entries(STATUS_COLORS).map(([status, colors]) => (
           <div key={status} className="flex items-center gap-1.5 text-xs text-gray-500">
             <div className={`w-2.5 h-2.5 rounded-full ${colors.dot}`} />
-            {status}
+            {statusEs(status)}
           </div>
         ))}
         <span className="text-xs text-gray-400 ml-auto">
-          {canCreate
-            ? (view === "month"
-              ? "Pulsa un día para agendar esa fecha"
-              : "Pulsa un horario libre para agendar")
-            : "Pulsa un día para ver esa semana"}
+          {view === "month"
+            ? "Pulsa un día para verlo"
+            : canCreate
+              ? "Pulsa un horario libre para agendar"
+              : "Vista del día"}
         </span>
       </div>
 

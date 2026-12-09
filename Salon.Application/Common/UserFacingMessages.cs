@@ -36,6 +36,7 @@ public static class UserFacingMessages
             "Branch" => "la sucursal",
             "Plan" => "el plan",
             "CustomerPhoto" => "la imagen",
+            "LookPost" => "la publicación",
             _ => "el registro"
         };
 

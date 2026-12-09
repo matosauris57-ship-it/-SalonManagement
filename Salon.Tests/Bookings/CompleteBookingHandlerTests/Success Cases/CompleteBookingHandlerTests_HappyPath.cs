@@ -23,6 +23,7 @@ namespace Salon.Tests.Bookings.CompleteBookingHandlerTests.Success_Cases
 
             _handler = new CompleteBookingHandler(
                 _bookingRepo.Object,
+                new Mock<IServiceRepository>().Object,
                 _auditLog.Object,
                 _currentUser.Object);
         }

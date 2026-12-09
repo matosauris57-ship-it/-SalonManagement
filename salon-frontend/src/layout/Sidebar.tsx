@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { clearAuth, getUserEmail, getUserRole } from "../auth/authUtils";
+import { clearAuth, getUserEmail, getUserRole, seesAllData } from "../auth/authUtils";
 import { roleEs } from "../i18n/es";
 import { can, canAny, usePermissionsRevision } from "../auth/permissions";
 import api, { getBranchId, setBranchId } from "../api/axios";
@@ -41,6 +41,10 @@ const I = {
   wallet: "M21 12V7H5a2 2 0 0 1 0-4h14v4M3 5v14a2 2 0 0 0 2 2h16v-5M3 5a2 2 0 0 0-2 2v3h20M23 12h-4a2 2 0 0 0 0 4h4v-4z",
   box: "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12",
   layers: "M12 2l9 5-9 5-9-5 9-5z M3 12l9 5 9-5 M3 17l9 5 9-5",
+  image: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M21 16l-5-5-4 4-2-2-6 6",
+  blog: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20 M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z M8 7h8 M8 11h8",
+  bag: "M6 7h12l-1 13H7L6 7z M9 7V5a3 3 0 0 1 6 0v2",
+  cake: "M4 14h16v6H4z M4 14c0-2 2.5-3 4-3s4 1 4 3 2.5 3 4 3 4-1 4-3 M12 11V7 M12 7c1.5 0 2-1 2-2",
   settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z",
 };
 
@@ -184,8 +188,13 @@ export default function Sidebar({
         <SectionLabel label="Principal" />
         {can("dashboard.ver") && nav("/dashboard", I.home, "Dashboard", "/dashboard")}
         {can("agenda.ver") && nav("/calendar", I.calendar, "Agenda", "/calendar")}
-        {can("citas.ver") && nav("/bookings", I.calendar, role === "Staff" ? "Mis citas" : "Citas", "/bookings")}
+        {can("citas.ver") && nav("/bookings", I.calendar, role === "Staff" && !seesAllData() ? "Mis citas" : "Citas", "/bookings")}
         {can("clientes.ver") && nav("/customers", I.users2, "Clientes", "/customers")}
+        {can("publicaciones.ver") && nav("/publicaciones", I.image, "Publicaciones", "/publicaciones")}
+        {can("blogs.ver") && nav("/blog", I.blog, "Blog", "/blog")}
+        {can("tienda.ver") && nav("/tienda", I.bag, "Tienda", "/tienda")}
+        {can("ofertas.ver") && nav("/ofertas", I.percent, "Ofertas", "/ofertas")}
+        {can("clientes.ver") && nav("/cumpleanos", I.cake, "Cumpleaños", "/cumpleanos")}
         {can("profesionales.ver") && nav("/staff", I.user, "Profesionales", "/staff")}
         {can("servicios.ver") && nav("/services", I.wrench, "Servicios", "/services")}
         {can("planes.ver") && nav("/plans", I.layers, "Planes", "/plans")}

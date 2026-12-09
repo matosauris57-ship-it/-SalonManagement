@@ -16,7 +16,7 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209020059_AddCustomerPhotos";
+    public override string LastMigrationId => "20261209210000_AddBirthdaysAndPromotions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -160,6 +160,48 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUserTokens");
             });
 
+        modelBuilder.Entity("Salon.Domain.Entities.AccessCode", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("int");
+
+                b.Property<string>("CodeHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<DateTime?>("ConsumedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("PhoneDigits")
+                    .IsRequired()
+                    .HasMaxLength(15)
+                    .HasColumnType("nvarchar(15)");
+
+                b.Property<string>("Purpose")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Purpose", "PhoneDigits");
+
+                b.ToTable("AccessCodes");
+            });
+
         modelBuilder.Entity("Salon.Domain.Entities.AuditLog", b =>
             {
                 var id = b.Property<int>("Id")
@@ -244,6 +286,9 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bit")
                     .HasDefaultValue(false);
 
+                b.Property<int?>("LoyaltyStarPercent")
+                    .HasColumnType("int");
+
                 b.Property<string>("Notes")
                     .HasMaxLength(500)
                     .HasColumnType("nvarchar(500)");
@@ -288,6 +333,166 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("StaffId", "BookingDate", "StartTime", "EndTime");
 
                 b.ToTable("Bookings");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.BlogCategory", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("nvarchar(60)");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Slug")
+                    .IsUnique();
+
+                b.ToTable("BlogCategories");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.BlogComment", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("AuthorName")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("PostId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PostId");
+
+                b.ToTable("BlogComments");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.BlogPost", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("AuthorName")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<string>("AuthorPhotoContentType")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("AuthorPhotoFileName")
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<int>("CategoryId")
+                    .HasColumnType("int");
+
+                b.Property<string>("CoverContentType")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("CoverFileName")
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Excerpt")
+                    .IsRequired()
+                    .HasMaxLength(400)
+                    .HasColumnType("nvarchar(400)");
+
+                b.Property<DateTime>("PublishedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(180)
+                    .HasColumnType("nvarchar(180)");
+
+                b.Property<bool>("ShowAuthorPhoto")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("Tags")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(160)
+                    .HasColumnType("nvarchar(160)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CategoryId");
+
+                b.HasIndex("Slug")
+                    .IsUnique();
+
+                b.HasIndex("Status");
+
+                b.ToTable("BlogPosts");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.BlogSetting", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("About")
+                    .IsRequired()
+                    .HasMaxLength(800)
+                    .HasColumnType("nvarchar(800)");
+
+                b.HasKey("Id");
+
+                b.ToTable("BlogSettings");
             });
 
         modelBuilder.Entity("Salon.Domain.Entities.Branch", b =>
@@ -488,6 +693,9 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
+                b.Property<int?>("BirthdayMailYear")
+                    .HasColumnType("int");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime2");
 
@@ -526,6 +734,16 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime?>("LastVisitAt")
                     .HasColumnType("datetime2");
+
+                b.Property<int>("LoyaltyGiftsRedeemed")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(0);
+
+                b.Property<int>("LoyaltyPointsSpent")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(0);
 
                 b.Property<string>("Notes")
                     .HasMaxLength(2000)
@@ -678,6 +896,52 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("DailyReconciliations");
             });
 
+        modelBuilder.Entity("Salon.Domain.Entities.LookPost", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("AuthorName")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<string>("Caption")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime?>("ReviewedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("StoredFileName")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Status");
+
+                b.ToTable("LookPosts");
+            });
+
         modelBuilder.Entity("Salon.Domain.Entities.Plan", b =>
             {
                 var id = b.Property<int>("Id")
@@ -820,6 +1084,49 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Products");
             });
 
+        modelBuilder.Entity("Salon.Domain.Entities.Promotion", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Detail")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTime?>("EndsOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<DateTime?>("MailedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("MailedCount")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(0);
+
+                b.Property<DateTime?>("StartsOn")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.HasKey("Id");
+
+                b.ToTable("Promotions");
+            });
+
         modelBuilder.Entity("Salon.Domain.Entities.RefreshToken", b =>
             {
                 var id = b.Property<int>("Id")
@@ -857,6 +1164,126 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("RefreshTokens");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.RewardOffer", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(400)
+                    .HasColumnType("nvarchar(400)");
+
+                b.Property<string>("ImageContentType")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("ImageFileName")
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<int>("PointCost")
+                    .HasColumnType("int");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.ToTable("RewardOffers");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.RewardRedemption", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime?>("ClosedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("CustomerId")
+                    .HasColumnType("int");
+
+                b.Property<int>("OfferId")
+                    .HasColumnType("int");
+
+                b.Property<string>("OfferName")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<int>("PercentCost")
+                    .HasColumnType("int");
+
+                b.Property<int>("PointCost")
+                    .HasColumnType("int");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CustomerId");
+
+                b.HasIndex("OfferId");
+
+                b.ToTable("RewardRedemptions");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.RewardSession", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("CustomerId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CustomerId");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.ToTable("RewardSessions");
             });
 
         modelBuilder.Entity("Salon.Domain.Entities.Sale", b =>
@@ -967,6 +1394,11 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
+
+                b.Property<int>("StarPercent")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(0);
 
                 b.Property<string>("Status")
                     .IsRequired()
@@ -1090,6 +1522,11 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(50)
                     .HasColumnType("nvarchar(50)");
+
+                b.Property<bool>("SeesAll")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(false);
 
                 b.Property<string>("Specialisations")
                     .IsRequired()
@@ -1365,6 +1802,24 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Salon.Domain.Entities.BlogComment", b =>
+            {
+                b.HasOne("Salon.Domain.Entities.BlogPost", null)
+                    .WithMany()
+                    .HasForeignKey("PostId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.BlogPost", b =>
+            {
+                b.HasOne("Salon.Domain.Entities.BlogCategory", null)
+                    .WithMany()
+                    .HasForeignKey("CategoryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Salon.Domain.Entities.Booking", b =>
             {
                 b.HasOne("Salon.Domain.Entities.Customer", "Customer")
@@ -1447,6 +1902,30 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Salon.Domain.Entities.User", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.RewardRedemption", b =>
+            {
+                b.HasOne("Salon.Domain.Entities.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Salon.Domain.Entities.RewardOffer", null)
+                    .WithMany()
+                    .HasForeignKey("OfferId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.RewardSession", b =>
+            {
+                b.HasOne("Salon.Domain.Entities.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

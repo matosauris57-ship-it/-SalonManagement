@@ -31,4 +31,7 @@ public class CreateStaffCommand
     /// Leave empty to indicate they can perform all services.
     /// </summary>
     public List<int> Specialisations { get; set; } = new();
+
+    /// <summary>When true, the stylist login sees the whole team's appointments.</summary>
+    public bool SeesAll { get; set; }
 }

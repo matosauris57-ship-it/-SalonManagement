@@ -27,6 +27,7 @@ public class SalonDbContextFactory : IDesignTimeDbContextFactory<SalonDbContext>
     {
         public string UserEmail => "ef-design-time";
         public int UserId => 0;
+        public string Role => string.Empty;
     }
 
     private sealed class DesignTimeCurrentBranch : ICurrentBranch

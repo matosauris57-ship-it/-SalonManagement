@@ -24,6 +24,7 @@ namespace Salon.Tests.Bookings.CompleteBookingHandlerTests.Failure_Cases
 
             _handler = new CompleteBookingHandler(
                 _bookingRepo.Object,
+                new Mock<IServiceRepository>().Object,
                 _auditLog.Object,
                 _currentUser.Object);
         }
@@ -46,7 +47,7 @@ namespace Salon.Tests.Bookings.CompleteBookingHandlerTests.Failure_Cases
         [Fact]
         public async Task Handle_PendingBooking_ThrowsDomainException()
         {
-            // Arrange — must confirm before completing
+            // Arrange â€” must confirm before completing
             var booking = new BookingBuilder()
                 .WithId(1)
                 .WithStatus(BookingStatus.Pending)
@@ -59,15 +60,15 @@ namespace Salon.Tests.Bookings.CompleteBookingHandlerTests.Failure_Cases
             // Act
             var act = () => _handler.Handle(1);
 
-            // Assert — domain rule: "Booking must be confirmed first"
+            // Assert â€” domain rule: "Booking must be confirmed first"
             await act.Should()
                 .ThrowAsync<DomainException>()
                 .WithMessage("*confirmed*");
         }
 
         [Theory]
-        [InlineData(BookingStatus.Completed)]   // already done — no double complete
-        [InlineData(BookingStatus.Cancelled)]   // cancelled — cannot complete
+        [InlineData(BookingStatus.Completed)]   // already done â€” no double complete
+        [InlineData(BookingStatus.Cancelled)]   // cancelled â€” cannot complete
         public async Task Handle_TerminalStatus_ThrowsDomainException(BookingStatus status)
         {
             // Arrange

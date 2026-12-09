@@ -14,6 +14,8 @@ interface StaffMember {
   email: string | null;
   role: string;
   status: string;
+  seesAll: boolean;
+  generatedPassword?: string | null;
 }
 
 interface WorkingHoursRow {
@@ -80,7 +82,9 @@ export default function Staff() {
     email:     "",
     role:      "Stylist" as SalonRole,
     status:    "Active",
+    seesAll:   false,
   });
+  const [passwordShown, setPasswordShown] = useState<string | null>(null);
 
   useEffect(() => { fetchStaff(); }, []);
 
@@ -99,7 +103,7 @@ export default function Staff() {
   const openAdd = () => {
     setEditingId(null);
     setError(null);
-    setForm({ firstName: "", lastName: "", phone: "", email: "", role: "Stylist", status: "Active" });
+    setForm({ firstName: "", lastName: "", phone: "", email: "", role: "Stylist", status: "Active", seesAll: false });
     setModalOpen(true);
   };
 
@@ -113,6 +117,7 @@ export default function Staff() {
       email:     member.email ?? "",
       role:      member.role as SalonRole,
       status:    member.status,
+      seesAll:   member.seesAll,
     });
     setModalOpen(true);
   };
@@ -135,15 +140,14 @@ export default function Staff() {
     const payload = {
       firstName: form.firstName, lastName: form.lastName,
       phone: form.phone, email: form.email || undefined,
-      role: form.role, status: form.status, specialisations: [] as number[],
+      role: form.role, status: form.status, seesAll: form.seesAll, specialisations: [] as number[],
     };
     try {
-      if (editingId) {
-        await api.put(`/staff/${editingId}`, payload);
-      } else {
-        await api.post("/staff", payload);
-      }
+      const saved = editingId
+        ? (await api.put<StaffMember>(`/staff/${editingId}`, payload)).data
+        : (await api.post<StaffMember>("/staff", payload)).data;
       setModalOpen(false);
+      if (saved.generatedPassword) setPasswordShown(saved.generatedPassword);
       fetchStaff();
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { error?: string } } };
@@ -252,6 +256,7 @@ export default function Staff() {
               <th className="py-3 px-4">Nombre</th>
               <th className="py-3 px-4">Teléfono</th>
               <th className="py-3 px-4">Puesto</th>
+              <th className="py-3 px-4">Ve</th>
               <th className="py-3 px-4">Estado</th>
               {(canEdit || canDelete) && <th className="py-3 px-4">Acciones</th>}
             </tr>
@@ -267,6 +272,7 @@ export default function Staff() {
                 <td className="py-3 px-4 font-medium">{member.fullName}</td>
                 <td className="py-3 px-4 text-sm text-gray-600">{member.phone}</td>
                 <td className="py-3 px-4 text-sm">{jobEs(member.role)}</td>
+                <td className="py-3 px-4 text-sm text-gray-600">{member.seesAll ? "Todo el equipo" : "Solo lo suyo"}</td>
                 <td className="py-3 px-4">
                   <span className={`text-xs px-2 py-1 rounded-full font-medium ${
                     member.status === "Active"
@@ -316,7 +322,7 @@ export default function Staff() {
             ))}
             {staff.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-gray-400 text-sm">
+                <td colSpan={6} className="py-8 text-center text-gray-400 text-sm">
                   Aún no hay profesionales. Pulsa «Añadir profesional» para empezar.
                 </td>
               </tr>
@@ -516,13 +522,17 @@ export default function Staff() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Email (opcional)</label>
+                <label className="block text-sm font-medium mb-1">Correo de acceso *</label>
                 <input
                   type="email"
                   className="w-full border p-2 rounded"
                   value={form.email}
                   onChange={e => setForm({ ...form, email: e.target.value })}
+                  required
                 />
+                <p className="text-xs text-gray-400 mt-1">
+                  Con este correo se crea la cuenta. Entra con el rol Estilista.
+                </p>
               </div>
 
               <div>
@@ -535,9 +545,31 @@ export default function Staff() {
                   {SALON_ROLES.map(r => <option key={r} value={r}>{jobEs(r)}</option>)}
                 </select>
                 <p className="text-xs text-gray-400 mt-1">
-                  Es el puesto en el salón, no el rol de acceso al sistema.
+                  El puesto es el trabajo en el salón. La cuenta siempre es Estilista.
                 </p>
               </div>
+
+              <fieldset>
+                <legend className="block text-sm font-medium mb-1">Qué puede ver</legend>
+                <label className="flex items-center gap-2 text-sm text-gray-700 mb-1">
+                  <input
+                    type="radio"
+                    name="seesAll"
+                    checked={!form.seesAll}
+                    onChange={() => setForm({ ...form, seesAll: false })}
+                  />
+                  Solo sus citas y su agenda
+                </label>
+                <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <input
+                    type="radio"
+                    name="seesAll"
+                    checked={form.seesAll}
+                    onChange={() => setForm({ ...form, seesAll: true })}
+                  />
+                  Las citas de todo el equipo
+                </label>
+              </fieldset>
 
               {editingId && (
                 <div>
@@ -569,6 +601,27 @@ export default function Staff() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {passwordShown && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-[420px] shadow-xl">
+            <h2 className="text-xl font-bold mb-2">Cuenta de estilista</h2>
+            <p className="text-sm text-gray-600 mb-3">
+              Esta contraseña se muestra una sola vez. Al entrar tendrá que cambiarla.
+            </p>
+            <p className="font-mono text-sm bg-gray-100 rounded px-3 py-2">{passwordShown}</p>
+            <div className="flex justify-end pt-4">
+              <button
+                type="button"
+                onClick={() => setPasswordShown(null)}
+                className="px-4 py-2 rounded bg-gray-900 text-white text-sm"
+              >
+                Entendido
+              </button>
+            </div>
           </div>
         </div>
       )}

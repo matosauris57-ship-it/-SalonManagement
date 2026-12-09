@@ -13,6 +13,7 @@ interface LoginResponse {
   refreshTokenExpiresAt: string;
   mustChangePassword: boolean;
   permissions?: string[];
+  seesAll?: boolean;
 }
 
 export default function Login() {
@@ -45,6 +46,7 @@ export default function Login() {
         refreshTokenExpiresAt,
         mustChangePassword,
         permissions,
+        seesAll,
       } = res.data;
 
       saveAuth({
@@ -55,6 +57,7 @@ export default function Login() {
         expiresAt,
         refreshTokenExpiresAt,
         permissions,
+        seesAll,
       });
 
       // Clear password from memory as soon as possible

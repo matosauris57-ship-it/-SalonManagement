@@ -24,6 +24,11 @@ import SettingsHome, { RequirePermission, SettingsLayout } from "./pages/Setting
 import EmailTemplates from "./pages/EmailTemplates";
 import SmtpSettingsPage from "./pages/SmtpSettings";
 import Branches from "./pages/Branches";
+import LookPosts from "./pages/LookPosts";
+import Blogs from "./pages/Blogs";
+import Tienda from "./pages/Tienda";
+import Ofertas from "./pages/Ofertas";
+import Cumpleanos from "./pages/Cumpleanos";
 
 function PublicSalon() {
   useEffect(() => {
@@ -73,6 +78,31 @@ export default function App() {
         <Route path="/customers" element={
           <RequireAuth permission="clientes.ver">
             <DashboardLayout><Customers /></DashboardLayout>
+          </RequireAuth>
+        } />
+        <Route path="/publicaciones" element={
+          <RequireAuth permission="publicaciones.ver">
+            <DashboardLayout><LookPosts /></DashboardLayout>
+          </RequireAuth>
+        } />
+        <Route path="/blog" element={
+          <RequireAuth permission="blogs.ver">
+            <DashboardLayout><Blogs /></DashboardLayout>
+          </RequireAuth>
+        } />
+        <Route path="/tienda" element={
+          <RequireAuth permission="tienda.ver">
+            <DashboardLayout><Tienda /></DashboardLayout>
+          </RequireAuth>
+        } />
+        <Route path="/ofertas" element={
+          <RequireAuth permission="ofertas.ver">
+            <DashboardLayout><Ofertas /></DashboardLayout>
+          </RequireAuth>
+        } />
+        <Route path="/cumpleanos" element={
+          <RequireAuth permission="clientes.ver">
+            <DashboardLayout><Cumpleanos /></DashboardLayout>
           </RequireAuth>
         } />
 

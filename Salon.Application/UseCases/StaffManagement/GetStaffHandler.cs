@@ -11,14 +11,21 @@ namespace Salon.Application.UseCases.StaffManagement;
 public class GetStaffHandler
 {
     private readonly IStaffRepository _staffRepository;
+    private readonly StaffAccess _access;
 
-    public GetStaffHandler(IStaffRepository staffRepository)
-        => _staffRepository = staffRepository;
+    public GetStaffHandler(IStaffRepository staffRepository, StaffAccess access)
+    {
+        _staffRepository = staffRepository;
+        _access = access;
+    }
 
     /// <summary>Returns all active (non-deleted) staff members.</summary>
     public async Task<IEnumerable<StaffDto>> Handle()
     {
         var staff = await _staffRepository.GetAllAsync();
+        var only = await _access.LimitToStaffIdAsync();
+        if (only is int id)
+            staff = staff.Where(member => member.Id == id);
         return staff.Select(CreateStaffHandler.ToDto);
     }
 }

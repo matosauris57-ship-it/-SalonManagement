@@ -27,8 +27,7 @@ public sealed class EmailTemplateStore : IEmailTemplateStore
         Directory.CreateDirectory(folder);
         _path = Path.Combine(folder, "email-templates.json");
         _document = File.Exists(_path) ? ReadOrDefaults() : Defaults();
-        if (!File.Exists(_path))
-            Persist();
+        EnsureSamples();
     }
 
     public EmailCatalog Get()
@@ -250,9 +249,99 @@ public sealed class EmailTemplateStore : IEmailTemplateStore
                 Precio: {{precio}}
 
                 Si necesitas cambiarla, responde a este correo.
+                """),
+            Sample(
+                "Cita cambiada",
+                EmailPurpose.Updated,
+                "Tu cita cambió",
+                """
+                Hola {{cliente}},
+
+                Cambiamos los datos de tu cita.
+
+                Servicio: {{servicio}}
+                Profesional: {{profesional}}
+                Fecha: {{fecha}}
+                Hora: {{hora}} a {{horaFin}}
+                Precio: {{precio}}
+
+                Si esta hora no te sirve, responde a este correo.
+                """),
+            Sample(
+                "Cita cancelada",
+                EmailPurpose.Cancelled,
+                "Tu cita quedó cancelada",
+                """
+                Hola {{cliente}},
+
+                Cancelamos esta cita:
+
+                Servicio: {{servicio}}
+                Profesional: {{profesional}}
+                Fecha: {{fecha}}
+                Hora: {{hora}} a {{horaFin}}
+
+                Si quieres otra hora, responde a este correo.
+                """),
+            Sample(
+                "Solicitud de cita",
+                EmailPurpose.Requested,
+                "Recibimos tu solicitud de cita",
+                """
+                Hola {{cliente}},
+
+                Recibimos tu solicitud. Todavía no es una cita confirmada. Te escribiremos para acordar la hora.
+
+                Servicio: {{servicio}}
+                Fecha preferida: {{fecha}}
+                Hora preferida: {{hora}}
+                """),
+            Sample(
+                "Cumpleaños",
+                EmailPurpose.Birthday,
+                "Feliz cumpleaños, {{cliente}}",
+                """
+                Hola {{cliente}},
+
+                El equipo del salón te desea un feliz cumpleaños.
+
+                Si quieres celebrarlo con un rato para ti, responde a este correo y te buscamos hora.
+                """),
+            Sample(
+                "Oferta",
+                EmailPurpose.Offer,
+                "Nueva oferta: {{oferta}}",
+                """
+                Hola {{cliente}},
+
+                Tenemos una oferta para ti: {{oferta}}.
+
+                {{detalle}}
+
+                Vigencia: {{vigencia}}
+
+                Si te interesa, responde a este correo o pasa por el salón.
                 """)
         ]
     };
+
+    private void EnsureSamples()
+    {
+        var changed = false;
+        foreach (var sample in Defaults().Templates)
+        {
+            var exists = _document.Templates.Any(t =>
+                string.Equals(t.Purpose, sample.Purpose, StringComparison.OrdinalIgnoreCase));
+            if (exists)
+                continue;
+
+            _document.Templates.Add(sample);
+            changed = true;
+        }
+
+        if (changed || !File.Exists(_path))
+            Persist();
+    }
 
     private static FileTemplate Sample(string name, EmailPurpose purpose, string subject, string body) => new()
     {
@@ -287,7 +376,7 @@ public sealed class EmailTemplateStore : IEmailTemplateStore
         {
             throw new DomainException(
                 "Unknown email template purpose.",
-                "Elige si la plantilla avisa que la cita se guardó o que quedó confirmada.");
+                "Elige el momento en el que se envía este aviso.");
         }
 
         if (subject.Length is < 1 or > 200 || subject.Contains('\n') || subject.Contains('\r'))

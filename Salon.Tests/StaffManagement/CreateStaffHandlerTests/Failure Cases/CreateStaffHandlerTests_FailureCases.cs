@@ -20,8 +20,10 @@ namespace Salon.Tests.StaffManagement.CreateStaffHandlerTests.Failure_Cases
             _scheduleRepo
                 .Setup(r => r.AddAsync(It.IsAny<Salon.Domain.Entities.StaffSchedule>()))
                 .Returns(Task.CompletedTask);
+            var logins = new Mock<IStaffLoginService>();
+            logins.Setup(s => s.EnsureAsync(It.IsAny<string?>())).ReturnsAsync((string?)null);
             _handler = new CreateStaffHandler(
-                _staffRepo.Object, _scheduleRepo.Object, _auditLog.Object, _currentUser.Object);
+                _staffRepo.Object, _scheduleRepo.Object, _auditLog.Object, _currentUser.Object, logins.Object);
         }
 
         [Theory]

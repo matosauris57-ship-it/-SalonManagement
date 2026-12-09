@@ -1,4 +1,4 @@
-﻿using Salon.Application.DTOs.Services;
+using Salon.Application.DTOs.Services;
 using Salon.Domain.Interfaces;
 
 namespace Salon.Application.UseCases.Services;
@@ -29,6 +29,7 @@ public class GetServicesHandler
         Description = s.Description,
         DurationMinutes = s.DurationMinutes,
         BasePrice = s.BasePrice,
+        StarPercent = s.StarPercent,
         Status = s.Status,
         IsDeleted = s.IsDeleted,
         DeletedAt = s.DeletedAt

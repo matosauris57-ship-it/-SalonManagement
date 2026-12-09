@@ -100,6 +100,7 @@ public class BookingsController : ControllerBase
             var booking = await _updateHandler.Handle(command);
             if (_updateHandler.Rejection is not null)
                 return ScheduleRejected(_updateHandler.Rejection);
+            await _mailer.NotifyAsync(booking.Id, EmailPurpose.Updated);
             return Ok(booking);
         }
         catch (Exception ex) when (ex is DomainException or NotFoundException)
@@ -160,6 +161,7 @@ public class BookingsController : ControllerBase
     public async Task<IActionResult> Cancel(int id)
     {
         await _cancelHandler.Handle(id);
+        await _mailer.NotifyAsync(id, EmailPurpose.Cancelled);
         return NoContent();
     }
 

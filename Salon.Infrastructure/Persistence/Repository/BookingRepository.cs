@@ -70,10 +70,13 @@ public class BookingRepository : IBookingRepository
     /// Soft-deleted rows are excluded automatically by the global query filter.
     /// Skip and Take are executed in SQL to avoid in-memory pagination.
     /// </remarks>
-    public async Task<IEnumerable<Booking>> GetPagedAsync(int skip, int take)
+    public async Task<IEnumerable<Booking>> GetPagedAsync(int skip, int take, int? staffId = null)
     {
-        return await _context.Bookings
-            .AsNoTracking()
+        var query = _context.Bookings.AsNoTracking().AsQueryable();
+        if (staffId is int id)
+            query = query.Where(b => b.StaffId == id);
+
+        return await query
             .OrderByDescending(b => b.BookingDate)
             .Skip(skip)
             .Take(take)

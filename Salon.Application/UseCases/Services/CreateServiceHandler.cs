@@ -1,4 +1,4 @@
-﻿using Salon.Domain.Entities;
+using Salon.Domain.Entities;
 using Salon.Domain.Interfaces;
 
 namespace Salon.Application.UseCases.Services;
@@ -32,7 +32,8 @@ public class CreateServiceHandler
             command.Name,
             command.DurationMinutes,
             command.BasePrice,
-            command.Description ?? string.Empty);
+            command.Description ?? string.Empty,
+            starPercent: command.StarPercent);
 
         await _serviceRepository.AddAsync(service);
 
@@ -49,5 +50,5 @@ public class CreateServiceHandler
 
     private static string Snapshot(Service s) =>
         System.Text.Json.JsonSerializer.Serialize(new
-        { s.Name, s.Description, s.DurationMinutes, s.BasePrice, s.Status });
+        { s.Name, s.Description, s.DurationMinutes, s.BasePrice, s.StarPercent, s.Status });
 }

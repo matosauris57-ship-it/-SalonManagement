@@ -2,6 +2,8 @@
 
 export const STATUS_ES: Record<string, string> = {
   Pending: "Pendiente",
+  Approved: "Aprobada",
+  Rejected: "Rechazada",
   Confirmed: "Confirmada",
   Completed: "Completada",
   Cancelled: "Cancelada",
@@ -22,7 +24,7 @@ export function statusEs(status: string): string {
 export const ROLE_ES: Record<string, string> = {
   Owner: "Dueño",
   Reception: "Recepción",
-  Staff: "Personal",
+  Staff: "Estilista",
 };
 
 export function roleEs(role: string | null | undefined): string {

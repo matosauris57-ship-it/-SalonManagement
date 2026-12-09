@@ -47,6 +47,12 @@ public class Staff : AuditableEntity, IBelongsToBranch
     /// </summary>
     public string Role { get; private set; } = default!;
 
+    /// <summary>
+    /// When true, the stylist's login can see every stylist's appointments.
+    /// When false, the agenda and the booking list only show their own.
+    /// </summary>
+    public bool SeesAll { get; private set; }
+
     // ── Specialisations ───────────────────────────────────────────────
 
     /// <summary>
@@ -125,6 +131,14 @@ public class Staff : AuditableEntity, IBelongsToBranch
         Phone = phone;
         Role = role;
         Email = NormaliseEmail(email);
+    }
+
+    /// <summary>Chooses whether this login sees only their own work or the whole team.</summary>
+    public void SetSeesAll(bool seesAll)
+    {
+        if (IsDeleted)
+            throw new DomainException("Cannot update a deleted staff record.", "Esa ficha ya no está.");
+        SeesAll = seesAll;
     }
 
     /// <summary>

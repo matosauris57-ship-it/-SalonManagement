@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Salon.Application.DTOs.Services;
 using Salon.Domain.Common;
 using Salon.Domain.Entities;
@@ -46,7 +46,8 @@ public class UpdateServiceHandler
             command.Name,
             command.DurationMinutes,
             command.BasePrice,
-            command.Description ?? string.Empty);
+            command.Description ?? string.Empty,
+            starPercent: command.StarPercent);
 
         service.SetStatus(command.Status);
 
@@ -66,7 +67,7 @@ public class UpdateServiceHandler
 
     private static string Snapshot(Service s) =>
         JsonSerializer.Serialize(new
-        { s.Name, s.Description, s.DurationMinutes, s.BasePrice, s.Status });
+        { s.Name, s.Description, s.DurationMinutes, s.BasePrice, s.StarPercent, s.Status });
 
     private static ServiceDto ToDto(Service s) => new()
     {
@@ -75,6 +76,7 @@ public class UpdateServiceHandler
         Description = s.Description,
         DurationMinutes = s.DurationMinutes,
         BasePrice = s.BasePrice,
+        StarPercent = s.StarPercent,
         Status = s.Status,
         IsDeleted = s.IsDeleted,
         DeletedAt = s.DeletedAt

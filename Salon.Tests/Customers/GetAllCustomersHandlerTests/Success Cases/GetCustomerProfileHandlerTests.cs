@@ -1,6 +1,7 @@
 ﻿using FluentAssertions;
 using Moq;
 using Salon.Application.UseCases.Customers;
+using Salon.Application.UseCases.Loyalty;
 using Salon.Domain.Common;
 using Salon.Domain.Entities;
 using Salon.Domain.Enums;
@@ -22,7 +23,8 @@ namespace Salon.Tests.Customers.GetAllCustomersHandlerTests.Success_Cases
             _handler = new GetCustomerProfileHandler(
                 _customerRepo.Object,
                 _bookingRepo.Object,
-                _saleRepo.Object);
+                _saleRepo.Object,
+                new LoyaltyBalance(_customerRepo.Object));
         }
 
         [Fact]

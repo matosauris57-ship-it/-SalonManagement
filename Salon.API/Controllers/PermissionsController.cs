@@ -34,7 +34,7 @@ public class PermissionsController : ControllerBase
         {
             Row(Roles.Owner, "Dueño", locked: true),
             Row(Roles.Reception, "Recepción", locked: false),
-            Row(Roles.Staff, "Personal", locked: false),
+            Row(Roles.Staff, "Estilista", locked: false),
         };
 
         return Ok(new

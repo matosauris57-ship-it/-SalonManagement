@@ -19,4 +19,7 @@ public interface ICurrentUserService
     /// Returns null or 0 when called outside an authenticated HTTP request.
     /// </summary>
     int UserId { get; }
+
+    /// <summary>JWT role claim. Empty outside an authenticated request.</summary>
+    string Role { get; }
 }

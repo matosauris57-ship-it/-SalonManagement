@@ -28,6 +28,12 @@ public class StaffDto
     /// </summary>
     public string Role { get; set; } = default!;
 
+    /// <summary>True when this login can see every stylist's appointments.</summary>
+    public bool SeesAll { get; set; }
+
+    /// <summary>Set only when this save created the login. Never stored.</summary>
+    public string? GeneratedPassword { get; set; }
+
     /// <summary>Active or Inactive.</summary>
     public string Status { get; set; } = default!;
 

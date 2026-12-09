@@ -13,4 +13,10 @@ public class LoginResponse
     public DateTime RefreshTokenExpiresAt { get; set; }
     public bool MustChangePassword { get; set; }
     public IReadOnlyList<string> Permissions { get; set; } = [];
+
+    /// <summary>
+    /// For a stylist login, false means the agenda shows only their appointments.
+    /// Everyone else always receives true.
+    /// </summary>
+    public bool SeesAll { get; set; } = true;
 }

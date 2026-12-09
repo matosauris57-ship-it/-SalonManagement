@@ -17,17 +17,20 @@ public class CreateStaffHandler
     private readonly IStaffScheduleRepository _scheduleRepository;
     private readonly IAuditLogRepository _auditLog;
     private readonly ICurrentUserService _currentUser;
+    private readonly IStaffLoginService _logins;
 
     public CreateStaffHandler(
         IStaffRepository staffRepository,
         IStaffScheduleRepository scheduleRepository,
         IAuditLogRepository auditLog,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        IStaffLoginService logins)
     {
         _staffRepository = staffRepository;
         _scheduleRepository = scheduleRepository;
         _auditLog = auditLog;
         _currentUser = currentUser;
+        _logins = logins;
     }
 
     public async Task<StaffDto> Handle(CreateStaffCommand command)
@@ -41,7 +44,9 @@ public class CreateStaffHandler
 
         if (command.Specialisations.Any())
             staff.SetSpecialisations(command.Specialisations);
+        staff.SetSeesAll(command.SeesAll);
 
+        var password = await _logins.EnsureAsync(staff.Email);
         await _staffRepository.AddAsync(staff);
 
         // Default schedule so bookings work immediately (Mon–Sat 09:00–18:00).
@@ -63,7 +68,9 @@ public class CreateStaffHandler
             changedBy: _currentUser.UserEmail,
             newValues: Snapshot(staff)));
 
-        return ToDto(staff);
+        var dto = ToDto(staff);
+        dto.GeneratedPassword = password;
+        return dto;
     }
 
     internal static string Snapshot(Staff s) =>
@@ -75,6 +82,7 @@ public class CreateStaffHandler
             s.Email,
             s.Role,
             s.Status,
+            s.SeesAll,
             s.Specialisations
         });
 
@@ -87,6 +95,7 @@ public class CreateStaffHandler
         Phone = s.Phone,
         Email = s.Email,
         Role = s.Role,
+        SeesAll = s.SeesAll,
         Status = s.Status,
         Specialisations = s.GetSpecialisationIds(),
         IsDeleted = s.IsDeleted,
