@@ -81,67 +81,56 @@ namespace Salon.Tests.Bookings.CreateBookingHandlerTests.Failure_Cases
         // -- Overlap scenarios -----------------------------------------
 
         [Fact]
-        public async Task Handle_OverlapCaseA_NewStartInsideExistingSlot_ThrowsDomainException()
+        public async Task Handle_OverlapCaseA_NewStartInsideExistingSlot_CreatesBooking()
         {
-            // Existing:  10:00 ? 11:00
-            // New:       10:30 ? 11:30  ? starts inside existing slot
             SetupOverlap(startHour: 10, startMinute: 30, returns: true);
 
             var act = () => _handler.Handle(BuildCommand(startHour: 10, startMinute: 30));
 
-            await act.Should()
-                .ThrowAsync<DomainException>()
-                .WithMessage("*already booked*");
+            await act.Should().NotThrowAsync();
+            _bookingRepo.Verify(r => r.AddAsync(It.IsAny<Booking>()), Times.Once);
         }
 
         [Fact]
-        public async Task Handle_OverlapCaseB_NewEndInsideExistingSlot_ThrowsDomainException()
+        public async Task Handle_OverlapCaseB_NewEndInsideExistingSlot_CreatesBooking()
         {
-            // Existing:  10:00 ? 11:00
-            // New:       09:30 ? 10:30  ? ends inside existing slot
             SetupOverlap(startHour: 9, startMinute: 30, returns: true);
 
             var act = () => _handler.Handle(BuildCommand(startHour: 9, startMinute: 30));
 
-            await act.Should()
-                .ThrowAsync<DomainException>()
-                .WithMessage("*already booked*");
+            await act.Should().NotThrowAsync();
+            _bookingRepo.Verify(r => r.AddAsync(It.IsAny<Booking>()), Times.Once);
         }
 
         [Fact]
-        public async Task Handle_OverlapCaseC_NewWindowWrapsExistingSlot_ThrowsDomainException()
+        public async Task Handle_OverlapCaseC_NewWindowWrapsExistingSlot_CreatesBooking()
         {
-            // Existing:  10:00 ? 11:00
-            // New:       09:00 ? 12:00  ? completely wraps existing slot
             SetupOverlap(startHour: 9, startMinute: 0, returns: true);
 
             var act = () => _handler.Handle(BuildCommand(startHour: 9, startMinute: 0));
 
-            await act.Should()
-                .ThrowAsync<DomainException>()
-                .WithMessage("*already booked*");
+            await act.Should().NotThrowAsync();
+            _bookingRepo.Verify(r => r.AddAsync(It.IsAny<Booking>()), Times.Once);
         }
 
         [Fact]
-        public async Task Handle_OverlapExists_NeverCallsAddAsync()
+        public async Task Handle_OverlapExists_StillCallsAddAsync()
         {
-            // Arrange — conflict detected, booking must not be persisted
             SetupAnyOverlap(returns: true);
 
-            try { await _handler.Handle(BuildCommand(10, 0)); } catch { /* expected */ }
+            await _handler.Handle(BuildCommand(10, 0));
 
-            _bookingRepo.Verify(r => r.AddAsync(It.IsAny<Booking>()), Times.Never);
+            _bookingRepo.Verify(r => r.AddAsync(It.IsAny<Booking>()), Times.Once);
         }
 
         [Fact]
-        public async Task Handle_OverlapExists_NeverWritesAuditLog()
+        public async Task Handle_OverlapExists_StillWritesAuditLog()
         {
-            // Arrange — conflict detected, no audit entry should be written
             SetupAnyOverlap(returns: true);
 
-            try { await _handler.Handle(BuildCommand(10, 0)); } catch { /* expected */ }
+            await _handler.Handle(BuildCommand(10, 0));
 
-            _auditLog.Verify(a => a.AddAsync(It.IsAny<AuditLog>()), Times.Never);
+            _auditLog.Verify(a => a.AddAsync(It.IsAny<AuditLog>()), Times.Once);
         }
 
         // -- Service not found -----------------------------------------

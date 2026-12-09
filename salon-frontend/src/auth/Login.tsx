@@ -66,7 +66,11 @@ export default function Login() {
       if (!ax.response) {
         setError("No se pudo conectar con la API. Detén y vuelve a iniciar el proyecto (F5).");
       } else {
-        setError(ax.response.data?.error ?? "Email o contraseña incorrectos.");
+        const apiMessage = ax.response.data?.error ?? "";
+        if (ax.response.status === 401)
+          setError(apiMessage || "Usuario o contraseña incorrectos.");
+        else
+          setError(apiMessage || "No se pudo iniciar sesión. Revisa que la API esté en marcha.");
       }
     } finally {
       setLoading(false);
@@ -181,6 +185,9 @@ export default function Login() {
           <p className="text-[12.5px] m-0" style={{ color: "var(--muted)" }}>
 El acceso lo da la cuenta del salón. Las pantallas de demostración no sirven para entrar.
           </p>
+          <a href="/ive-beauty.html" className="text-[13.5px] font-semibold" style={{ color: "var(--accent-ink)" }}>
+            Sitio del salón
+          </a>
         </form>
       </section>
     </div>

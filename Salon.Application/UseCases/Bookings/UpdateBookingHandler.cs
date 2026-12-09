@@ -71,12 +71,8 @@ public class UpdateBookingHandler
             return null!;
         }
 
-        var overlap = await _bookingRepository.ExistsOverlappingBookingAsync(
-            command.StaffId, command.BookingDate, command.StartTime, endTime,
-            excludeBookingId: command.Id);
-
-        if (overlap)
-            throw new DomainException("The new time slot conflicts with an existing booking.");
+        var overlaps = await _bookingRepository.ExistsOverlappingBookingAsync(
+            command.StaffId, command.BookingDate, command.StartTime, endTime, command.Id);
 
         booking.Update(command.StaffId, command.ServiceId,
             command.BookingDate, command.StartTime, endTime, service.BasePrice);
@@ -93,7 +89,10 @@ public class UpdateBookingHandler
             oldValues: oldSnapshot,
             newValues: Snapshot(booking)));
 
-        return ToDto(booking);
+        var dto = ToDto(booking);
+        if (overlaps)
+            dto.Warning = "Este profesional ya tiene otra cita en ese horario. El cambio se guardará igual.";
+        return dto;
     }
 
     private static string Snapshot(Booking b) => JsonSerializer.Serialize(new

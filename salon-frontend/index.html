@@ -11,6 +11,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;600&family=Italiana&family=Raleway:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>SalonSystem</title>
+    <script>
+      (function () {
+        var path = location.pathname.replace(/\/+$/, "") || "/";
+        if (path === "/") location.replace("/ive-beauty.html" + location.search + location.hash);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

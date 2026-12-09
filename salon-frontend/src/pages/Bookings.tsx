@@ -16,6 +16,7 @@ interface Booking {
   totalPrice: number;
   status: string;
   notes: string | null;
+  warning?: string | null;
 }
 
 interface StaffMember {
@@ -77,6 +78,11 @@ function toHhMmSs(hhmm: string): string {
   return `${base}:00`;
 }
 
+function toMinutes(value: string): number {
+  const [h, m] = toHhMm(value).split(":").map(Number);
+  return h * 60 + m;
+}
+
 function extractError(err: unknown): string {
   const ax = err as {
     response?: { data?: { error?: string; title?: string; errors?: Record<string, string[]> } };
@@ -126,6 +132,23 @@ export default function Bookings() {
     () => servicesList.filter(s => !s.status || s.status === "Active"),
     [servicesList]
   );
+
+  const slotWarning = useMemo(() => {
+    if (!form.staffId || !form.serviceId || !form.bookingDate || !form.startTime) return null;
+    const service = servicesList.find(s => s.id === form.serviceId);
+    if (!service) return null;
+    const start = toMinutes(form.startTime);
+    const end = start + service.durationMinutes;
+    const date = form.bookingDate;
+    const taken = bookings.some(b => {
+      if (editingId != null && b.id === editingId) return false;
+      if (b.staffId !== form.staffId || b.status === "Cancelled") return false;
+      if (String(b.bookingDate).substring(0, 10) !== date) return false;
+      return start < toMinutes(b.endTime) && end > toMinutes(b.startTime);
+    });
+    if (!taken) return null;
+    return "Este profesional ya tiene otra cita en ese horario. Puedes agendarla igual.";
+  }, [bookings, editingId, form.bookingDate, form.serviceId, form.staffId, form.startTime, servicesList]);
 
   const prerequisitesMissing =
     customers.length === 0 || activeStaff.length === 0 || activeServices.length === 0;
@@ -206,13 +229,11 @@ export default function Bookings() {
 
     setSaving(true);
     try {
-      if (editingId) {
-        await api.put(`/bookings/${editingId}`, payload);
-        toast.success("Cita actualizada");
-      } else {
-        await api.post("/bookings", payload);
-        toast.success("Cita creada");
-      }
+      const saved = editingId
+        ? (await api.put<Booking>(`/bookings/${editingId}`, payload)).data
+        : (await api.post<Booking>("/bookings", payload)).data;
+      if (saved.warning) toast(saved.warning, { icon: "!" });
+      else toast.success(editingId ? "Cita actualizada" : "Cita creada");
       setModalOpen(false);
       await fetchAll();
     } catch (err) {
@@ -517,6 +538,12 @@ export default function Bookings() {
                   />
                 </div>
               </div>
+
+              {slotWarning && (
+                <div className="rounded border border-amber-300 bg-amber-50 text-amber-900 text-sm px-3 py-2">
+                  {slotWarning}
+                </div>
+              )}
 
               <p className="text-xs text-gray-500">
                 {(() => {

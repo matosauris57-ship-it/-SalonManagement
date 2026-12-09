@@ -25,9 +25,13 @@ public class BookingRepository : IBookingRepository
     /// </summary>
     public async Task<IEnumerable<Booking>> GetByCustomerIdAsync(int customerId)
     {
+        var branchId = _context.ActiveBranchId;
         return await _context.Bookings
             .AsNoTracking()
-            .Where(b => b.CustomerId == customerId)
+            .IgnoreQueryFilters()
+            .Include(b => b.Service)
+            .Include(b => b.Staff)
+            .Where(b => b.CustomerId == customerId && !b.IsDeleted && b.BranchId == branchId)
             .OrderByDescending(b => b.BookingDate)
             .ThenByDescending(b => b.StartTime)
             .ToListAsync();

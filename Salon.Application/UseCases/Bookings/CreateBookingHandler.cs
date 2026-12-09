@@ -9,7 +9,8 @@ using Salon.Domain.Interfaces;
 namespace Salon.Application.UseCases.Bookings;
 
 /// <summary>
-/// Creates a new booking with schedule, specialisation and overlap checks inside a transaction.
+/// Creates a new booking with schedule and specialisation checks inside a transaction.
+/// Several bookings may share the same staff member and time slot.
 /// </summary>
 public class CreateBookingHandler
 {
@@ -52,6 +53,7 @@ public class CreateBookingHandler
     {
         Booking? created = null;
         string? scheduleRejection = null;
+        string? overlapNotice = null;
 
         await _unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
@@ -81,11 +83,10 @@ public class CreateBookingHandler
             if (scheduleRejection is not null)
                 return;
 
-            var overlap = await _bookingRepository.ExistsOverlappingBookingAsync(
+            var overlaps = await _bookingRepository.ExistsOverlappingBookingAsync(
                 command.StaffId, command.BookingDate, command.StartTime, endTime);
-
-            if (overlap)
-                throw new DomainException("Staff is already booked for this time slot.");
+            if (overlaps)
+                overlapNotice = SameSlotMessage;
 
             var booking = new Booking(
                 command.CustomerId, command.StaffId, command.ServiceId,
@@ -111,8 +112,13 @@ public class CreateBookingHandler
             return null!;
         }
 
-        return ToDto(created!);
+        var dto = ToDto(created!);
+        dto.Warning = overlapNotice;
+        return dto;
     }
+
+    private const string SameSlotMessage =
+        "Este profesional ya tiene otra cita en ese horario. La nueva se guardará igual.";
 
     private static string Snapshot(Booking b) => JsonSerializer.Serialize(new
     { b.StaffId, b.ServiceId, b.BookingDate, b.StartTime, b.EndTime, b.TotalPrice, b.Notes });

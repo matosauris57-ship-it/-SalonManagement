@@ -31,6 +31,7 @@ public class SalonDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Staff> Staff => Set<Staff>();
     public DbSet<Service> Services => Set<Service>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerPhoto> CustomerPhotos => Set<CustomerPhoto>();
     public DbSet<Sale> Sales => Set<Sale>();
     /// <summary>Domain salon login accounts (table: Users). Distinct from Identity AspNetUsers.</summary>
     public DbSet<User> DomainUsers => Set<User>();
@@ -46,6 +47,8 @@ public class SalonDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<CashDrawerSession> CashDrawerSessions => Set<CashDrawerSession>();
     public DbSet<DailyReconciliation> DailyReconciliations => Set<DailyReconciliation>();
     public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<Plan> Plans => Set<Plan>();
+    public DbSet<PlanService> PlanServices => Set<PlanService>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
@@ -93,6 +96,7 @@ public class SalonDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<Customer>().HasQueryFilter(e => !e.IsDeleted);
         modelBuilder.Entity<Staff>().HasQueryFilter(e => !e.IsDeleted && e.BranchId == ActiveBranchId);
         modelBuilder.Entity<Service>().HasQueryFilter(e => !e.IsDeleted && e.BranchId == ActiveBranchId);
+        modelBuilder.Entity<Plan>().HasQueryFilter(e => !e.IsDeleted && e.BranchId == ActiveBranchId);
         modelBuilder.Entity<Product>().HasQueryFilter(e => e.BranchId == ActiveBranchId);
         modelBuilder.Entity<Sale>().HasQueryFilter(e => e.BranchId == ActiveBranchId);
         modelBuilder.Entity<CashDrawerSession>().HasQueryFilter(e => e.BranchId == ActiveBranchId);

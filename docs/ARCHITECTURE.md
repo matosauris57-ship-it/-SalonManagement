@@ -41,9 +41,10 @@ dotnet ef database update -p Salon.Infrastructure -s Salon.API
 
 ## Dev secrets
 
+No guardes `Jwt:Key` ni cuentas en el código, en `appsettings` ni en User Secrets. Pasa la clave solo en el entorno del proceso:
+
 ```bash
-cd Salon.API
-dotnet user-secrets set "Jwt:Key" "YOUR_LONG_RANDOM_SECRET_AT_LEAST_32_CHARS"
+set Jwt__Key=YOUR_LONG_RANDOM_SECRET_AT_LEAST_32_CHARS
 ```
 
 Login accounts are **never hardcoded**. First Owner bootstrap: see `BOOTSTRAP_OWNER.md`.

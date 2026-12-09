@@ -16,7 +16,7 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208160000_AddBranches";
+    public override string LastMigrationId => "20261209020059_AddCustomerPhotos";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -218,6 +218,9 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("BookingDate")
                     .HasColumnType("datetime2");
 
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime2");
 
@@ -284,12 +287,36 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("StaffId", "BookingDate", "StartTime", "EndTime");
 
-                b.Property<int>("BranchId")
+                b.ToTable("Bookings");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.Branch", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
                     .HasColumnType("int");
 
-                b.HasIndex("BranchId");
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
-                b.ToTable("Bookings");
+                b.Property<string>("Address")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("nvarchar(120)");
+
+                b.Property<string>("Phone")
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
+                b.HasKey("Id");
+
+                b.ToTable("Branches");
             });
 
         modelBuilder.Entity("Salon.Domain.Entities.CashDrawerSession", b =>
@@ -299,6 +326,9 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
 
                 b.Property<DateTime?>("ClosedAtUtc")
                     .HasColumnType("datetime2");
@@ -337,99 +367,7 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Status");
 
-                b.Property<int>("BranchId")
-                    .HasColumnType("int");
-
-                b.HasIndex("BranchId");
-
                 b.ToTable("CashDrawerSessions");
-            });
-
-        modelBuilder.Entity("Salon.Domain.Entities.DailyReconciliation", b =>
-            {
-                var id = b.Property<int>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("int");
-
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
-
-                b.Property<DateTime>("BusinessDate")
-                    .HasColumnType("date");
-
-                b.Property<decimal>("CardNet")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.Property<decimal>("CashNet")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.Property<DateTime>("ClosedAtUtc")
-                    .HasColumnType("datetime2");
-
-                b.Property<string>("ClosedByEmail")
-                    .IsRequired()
-                    .HasMaxLength(256)
-                    .HasColumnType("nvarchar(256)");
-
-                b.Property<int>("ClosedByUserId")
-                    .HasColumnType("int");
-
-                b.Property<decimal>("CountedCash")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.Property<decimal>("EftNet")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.Property<decimal>("ExpectedCash")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.Property<decimal>("GrossRevenue")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.Property<decimal>("NetRevenue")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.Property<string>("Notes")
-                    .HasMaxLength(500)
-                    .HasColumnType("nvarchar(500)");
-
-                b.Property<decimal>("OpeningFloat")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.Property<decimal>("TotalRefunded")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.Property<decimal>("TotalVoided")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.Property<decimal>("Variance")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.Property<decimal>("VoucherNet")
-                    .HasPrecision(18, 2)
-                    .HasColumnType("decimal(18,2)");
-
-                b.HasKey("Id");
-
-                b.Property<int>("BranchId")
-                    .HasColumnType("int");
-
-                b.HasIndex("BranchId", "BusinessDate")
-                    .IsUnique();
-
-                b.HasIndex("BranchId");
-
-                b.ToTable("DailyReconciliations");
             });
 
         modelBuilder.Entity("Salon.Domain.Entities.Commission", b =>
@@ -614,6 +552,205 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Customers");
             });
 
+        modelBuilder.Entity("Salon.Domain.Entities.CustomerPhoto", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Caption")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("CustomerId")
+                    .HasColumnType("int");
+
+                b.Property<string>("StoredFileName")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("nvarchar(80)");
+
+                b.Property<DateTime>("TakenOn")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CustomerId");
+
+                b.ToTable("CustomerPhotos");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.DailyReconciliation", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("BusinessDate")
+                    .HasColumnType("date");
+
+                b.Property<decimal>("CardNet")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("CashNet")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<DateTime>("ClosedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("ClosedByEmail")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
+                b.Property<int>("ClosedByUserId")
+                    .HasColumnType("int");
+
+                b.Property<decimal>("CountedCash")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("EftNet")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("ExpectedCash")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("GrossRevenue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("NetRevenue")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<decimal>("OpeningFloat")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("TotalRefunded")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("TotalVoided")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("Variance")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<decimal>("VoucherNet")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BranchId");
+
+                b.HasIndex("BranchId", "BusinessDate")
+                    .IsUnique();
+
+                b.ToTable("DailyReconciliations");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.Plan", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("CreatedBy")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("DeletedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("DeletedBy")
+                    .HasColumnType("int");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<bool>("IsDeleted")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(false);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<decimal>("Price")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("UpdatedBy")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.ToTable("Plans");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.PlanService", b =>
+            {
+                b.Property<int>("PlanId")
+                    .HasColumnType("int");
+
+                b.Property<int>("ServiceId")
+                    .HasColumnType("int");
+
+                b.HasKey("PlanId", "ServiceId");
+
+                b.HasIndex("ServiceId");
+
+                b.ToTable("PlanServices");
+            });
+
         modelBuilder.Entity("Salon.Domain.Entities.Product", b =>
             {
                 var id = b.Property<int>("Id")
@@ -621,6 +758,9 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
 
                 b.Property<string>("Brand")
                     .HasMaxLength(120)
@@ -676,11 +816,6 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Sku")
                     .IsUnique();
-
-                b.Property<int>("BranchId")
-                    .HasColumnType("int");
-
-                b.HasIndex("BranchId");
 
                 b.ToTable("Products");
             });
@@ -739,6 +874,9 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("BookingId")
                     .HasColumnType("int");
 
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime2");
 
@@ -779,11 +917,6 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ProcessedByStaffId");
 
-                b.Property<int>("BranchId")
-                    .HasColumnType("int");
-
-                b.HasIndex("BranchId");
-
                 b.ToTable("Sales");
             });
 
@@ -798,6 +931,9 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal>("BasePrice")
                     .HasPrecision(18, 2)
                     .HasColumnType("decimal(18,2)");
+
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
 
                 b.Property<int?>("CategoryId")
                     .HasColumnType("int");
@@ -846,11 +982,6 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("CategoryId");
-
-                b.Property<int>("BranchId")
-                    .HasColumnType("int");
-
-                b.HasIndex("BranchId");
 
                 b.ToTable("Services");
             });
@@ -913,6 +1044,9 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("BranchId")
+                    .HasColumnType("int");
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime2");
@@ -979,11 +1113,6 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Email")
                     .IsUnique()
                     .HasFilter("[Email] IS NOT NULL");
-
-                b.Property<int>("BranchId")
-                    .HasColumnType("int");
-
-                b.HasIndex("BranchId");
 
                 b.ToTable("Staff");
             });
@@ -1285,6 +1414,34 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("CommissionRule");
             });
 
+        modelBuilder.Entity("Salon.Domain.Entities.CustomerPhoto", b =>
+            {
+                b.HasOne("Salon.Domain.Entities.Customer", "Customer")
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Customer");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.PlanService", b =>
+            {
+                b.HasOne("Salon.Domain.Entities.Plan", "Plan")
+                    .WithMany("Services")
+                    .HasForeignKey("PlanId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Salon.Domain.Entities.Service", null)
+                    .WithMany()
+                    .HasForeignKey("ServiceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Plan");
+            });
+
         modelBuilder.Entity("Salon.Domain.Entities.RefreshToken", b =>
             {
                 b.HasOne("Salon.Domain.Entities.User", null)
@@ -1341,6 +1498,11 @@ partial class SalonDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Salon.Domain.Entities.CommissionRule", b =>
             {
                 b.Navigation("Tiers");
+            });
+
+        modelBuilder.Entity("Salon.Domain.Entities.Plan", b =>
+            {
+                b.Navigation("Services");
             });
 #pragma warning restore 612, 618
     }

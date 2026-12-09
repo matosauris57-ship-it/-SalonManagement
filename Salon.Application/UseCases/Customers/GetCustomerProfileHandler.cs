@@ -46,11 +46,9 @@ namespace Salon.Application.UseCases.Customers
                 .Where(s => s.Status == SaleStatus.Paid)
                 .Sum(s => s.AmountPaid);
 
-            // Build the last 5 bookings for display
-            var recentBookings = bookingList
+            var workHistory = bookingList
                 .OrderByDescending(b => b.BookingDate)
                 .ThenByDescending(b => b.StartTime)
-                .Take(5)
                 .Select(b => new CustomerBookingHistoryDto
                 {
                     BookingId = b.Id,
@@ -59,9 +57,14 @@ namespace Salon.Application.UseCases.Customers
                     ServiceId = b.ServiceId,
                     StaffId = b.StaffId,
                     TotalPrice = b.TotalPrice,
-                    Status = b.Status.ToString()
+                    Status = b.Status.ToString(),
+                    ServiceName = string.IsNullOrWhiteSpace(b.Service?.Name) ? "Servicio" : b.Service!.Name,
+                    StaffName = string.IsNullOrWhiteSpace(b.Staff?.FullName) ? "Profesional" : b.Staff!.FullName,
+                    Notes = b.Notes
                 })
                 .ToList();
+
+            var recentBookings = workHistory.Take(5).ToList();
 
             var completedVisits = bookingList.Count(b => b.Status == BookingStatus.Completed);
             var lastVisit = customer.LastVisitAt;
@@ -76,7 +79,8 @@ namespace Salon.Application.UseCases.Customers
                 TotalSpent = totalSpent,
                 LastVisitAt = lastVisit,
                 DaysSinceLastVisit = daysSince,
-                RecentBookings = recentBookings
+                RecentBookings = recentBookings,
+                WorkHistory = workHistory
             };
         }
     }

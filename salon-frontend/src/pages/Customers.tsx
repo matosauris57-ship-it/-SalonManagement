@@ -3,7 +3,7 @@
 // - Add / Edit / Delete (soft delete)
 // - Click a customer → slide-in profile panel showing
 //   total visits, total spent, days since last visit, recent bookings
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import api from "../api/axios";
 import { can } from "../auth/permissions";
 import { statusEs } from "../i18n/es";
@@ -31,6 +31,17 @@ interface BookingHistory {
   staffId: number;
   totalPrice: number;
   status: string;
+  serviceName?: string;
+  staffName?: string;
+  notes?: string | null;
+}
+
+interface CustomerPhoto {
+  id: number;
+  customerId: number;
+  caption: string;
+  takenOn: string;
+  createdAt: string;
 }
 
 interface CustomerProfile {
@@ -40,6 +51,7 @@ interface CustomerProfile {
   lastVisitAt: string | null;
   daysSinceLastVisit: number | null;
   recentBookings: BookingHistory[];
+  workHistory?: BookingHistory[];
 }
 
 // ── Helpers ────────────────────────────────────────────────────────
@@ -47,6 +59,15 @@ interface CustomerProfile {
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("es-ES", {
+    day: "numeric", month: "short", year: "numeric",
+  });
+}
+
+function formatDay(iso: string | null): string {
+  if (!iso) return "—";
+  const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
+  if (!year || !month || !day) return formatDate(iso);
+  return new Date(year, month - 1, day).toLocaleDateString("es-ES", {
     day: "numeric", month: "short", year: "numeric",
   });
 }
@@ -91,6 +112,17 @@ export default function Customers() {
   const [editingNotes,    setEditingNotes]    = useState(false);
   const [notesValue,      setNotesValue]      = useState("");
   const [notesSaving,     setNotesSaving]     = useState(false);
+
+  const [photos, setPhotos] = useState<CustomerPhoto[]>([]);
+  const [photoUrls, setPhotoUrls] = useState<Record<number, string>>({});
+  const [photosLoading, setPhotosLoading] = useState(false);
+  const [photoCaption, setPhotoCaption] = useState("");
+  const [photoDate, setPhotoDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoSaving, setPhotoSaving] = useState(false);
+  const [viewer, setViewer] = useState<CustomerPhoto | null>(null);
+  const photoUrlsRef = useRef<string[]>([]);
 
   const [form, setForm] = useState({
     firstName:   "",
@@ -138,15 +170,103 @@ export default function Customers() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
+  const revokePhotoUrls = useCallback(() => {
+    photoUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
+    photoUrlsRef.current = [];
+  }, []);
+
+  const loadPhotos = useCallback(async (customerId: number) => {
+    setPhotosLoading(true);
+    setPhotoError(null);
+    try {
+      const res = await api.get<CustomerPhoto[]>(`/customers/${customerId}/photos`);
+      revokePhotoUrls();
+      const next: Record<number, string> = {};
+      await Promise.all(res.data.map(async photo => {
+        const file = await api.get(`/customers/${customerId}/photos/${photo.id}/file`, { responseType: "blob" });
+        const url = URL.createObjectURL(file.data);
+        photoUrlsRef.current.push(url);
+        next[photo.id] = url;
+      }));
+      setPhotos(res.data);
+      setPhotoUrls(next);
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { error?: string } } };
+      setPhotoError(e?.response?.data?.error ?? "No se pudo cargar la galería.");
+      setPhotos([]);
+      setPhotoUrls({});
+    } finally {
+      setPhotosLoading(false);
+    }
+  }, [revokePhotoUrls]);
+
+  useEffect(() => () => revokePhotoUrls(), [revokePhotoUrls]);
+
   // Load profile when a customer row is clicked
   useEffect(() => {
-    if (!selectedId) { setProfile(null); return; }
+    if (!selectedId) {
+      setProfile(null);
+      setPhotos([]);
+      setViewer(null);
+      revokePhotoUrls();
+      setPhotoUrls({});
+      return;
+    }
 
     setProfileLoading(true);
+    setEditingNotes(false);
+    setViewer(null);
     api.get<CustomerProfile>(`/customers/${selectedId}/profile`)
       .then(res => setProfile(res.data))
       .finally(() => setProfileLoading(false));
-  }, [selectedId]);
+    loadPhotos(selectedId);
+  }, [selectedId, loadPhotos, revokePhotoUrls]);
+
+  const handleAddPhoto = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedId || !photoFile) {
+      setPhotoError("Adjunta una imagen.");
+      return;
+    }
+    if (!photoCaption.trim()) {
+      setPhotoError("Indica de qué es la imagen.");
+      return;
+    }
+
+    setPhotoSaving(true);
+    setPhotoError(null);
+    const body = new FormData();
+    body.append("caption", photoCaption.trim());
+    body.append("takenOn", photoDate);
+    body.append("file", photoFile);
+    try {
+      await api.post(`/customers/${selectedId}/photos`, body);
+      setPhotoCaption("");
+      setPhotoFile(null);
+      setPhotoDate(new Date().toISOString().slice(0, 10));
+      const input = document.getElementById("customer-photo-file") as HTMLInputElement | null;
+      if (input) input.value = "";
+      await loadPhotos(selectedId);
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { error?: string } } };
+      setPhotoError(e?.response?.data?.error ?? "No se pudo guardar la imagen.");
+    } finally {
+      setPhotoSaving(false);
+    }
+  };
+
+  const handleDeletePhoto = async (photoId: number) => {
+    if (!selectedId) return;
+    if (!confirm("¿Quitar esta imagen del historial?")) return;
+    try {
+      await api.delete(`/customers/${selectedId}/photos/${photoId}`);
+      if (viewer?.id === photoId) setViewer(null);
+      await loadPhotos(selectedId);
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { error?: string } } };
+      setPhotoError(e?.response?.data?.error ?? "No se pudo quitar la imagen.");
+    }
+  };
 
   // ── CRUD handlers ────────────────────────────────────────────────
 
@@ -240,10 +360,10 @@ export default function Customers() {
   if (loading) return <div className="p-6 text-gray-500">Cargando clientes…</div>;
 
   return (
-    <div className="flex h-[calc(100vh-0px)] overflow-hidden">
+    <div className="flex flex-col lg:flex-row lg:h-[calc(100vh-7.5rem)] lg:overflow-hidden">
 
       {/* ── Left panel — list ───────────────────────────────────── */}
-      <div className={`flex flex-col ${selectedId ? "w-1/2" : "w-full"} transition-all duration-200`}>
+      <div className={`flex flex-col min-w-0 lg:min-h-0 lg:overflow-hidden ${selectedId ? "lg:w-[380px] lg:shrink-0" : "w-full"}`}>
 
         {/* Header */}
         <div className="flex items-center justify-between p-6 pb-4">
@@ -355,14 +475,24 @@ export default function Customers() {
 
       {/* ── Right panel — profile ───────────────────────────────── */}
       {selectedId && (
-        <div className="w-1/2 border-l bg-white overflow-y-auto flex flex-col">
+        <div
+          className="flex-1 min-w-0 min-h-0 overflow-y-auto flex flex-col lg:border-l"
+          style={{ background: "var(--surface)", borderColor: "var(--line)" }}
+        >
 
           {/* Close button */}
-          <div className="flex items-center justify-between px-6 py-4 border-b">
-            <h2 className="text-lg font-bold">Ficha del cliente</h2>
+          <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: "var(--line)" }}>
+            <div>
+              <h2 className="text-lg font-bold m-0">Historial</h2>
+              {profile && (
+                <p className="text-sm m-0" style={{ color: "var(--muted)" }}>{profile.customer.fullName}</p>
+              )}
+            </div>
             <button
               onClick={() => setSelectedId(null)}
-              className="text-gray-400 hover:text-gray-600 text-xl leading-none"
+              className="text-xl leading-none"
+              style={{ color: "var(--muted)" }}
+              aria-label="Cerrar historial"
             >
               ✕
             </button>
@@ -387,9 +517,148 @@ export default function Customers() {
                 </div>
               </div>
 
+              {/* Work history */}
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: "var(--muted)" }}>
+                  Lo realizado
+                </h3>
+                {(profile.workHistory ?? profile.recentBookings).length === 0 ? (
+                  <p className="text-sm italic" style={{ color: "var(--muted)" }}>Aún no se le ha realizado ningún servicio.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {(profile.workHistory ?? profile.recentBookings).map(b => (
+                      <div
+                        key={b.bookingId}
+                        className="rounded-2xl px-3 py-2 text-sm"
+                        style={{ background: "var(--surface-2)", border: "1px solid var(--line)" }}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="font-medium m-0" style={{ color: "var(--ink)" }}>{b.serviceName || "Servicio"}</p>
+                            <p className="text-xs m-0 mt-0.5" style={{ color: "var(--muted)" }}>
+                              {formatDay(b.bookingDate)}
+                              <span className="ml-2">{b.startTime.substring(0, 5)}</span>
+                              {b.staffName ? <span className="ml-2">· {b.staffName}</span> : null}
+                            </p>
+                            {b.notes ? (
+                              <p className="text-xs m-0 mt-1" style={{ color: "var(--text)" }}>{b.notes}</p>
+                            ) : null}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span style={{ color: "var(--text)" }}>{formatCurrency(b.totalPrice)}</span>
+                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                              STATUS_CLASS[b.status] ?? "bg-gray-100 text-gray-500"
+                            }`}>
+                              {statusEs(b.status)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Photo gallery */}
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: "var(--muted)" }}>
+                  Galería
+                </h3>
+
+                {canEdit && (
+                  <form onSubmit={handleAddPhoto} className="space-y-2 mb-4 p-3 rounded-2xl" style={{ border: "1px solid var(--line)", background: "var(--surface-2)" }}>
+                    <label className="block text-xs font-medium" style={{ color: "var(--text)" }}>Imagen</label>
+                    <input
+                      id="customer-photo-file"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="block w-full text-sm"
+                      onChange={e => setPhotoFile(e.target.files?.[0] ?? null)}
+                    />
+                    <label className="block text-xs font-medium" style={{ color: "var(--text)" }}>De qué es</label>
+                    <input
+                      className="w-full p-2 rounded text-sm"
+                      style={{ border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)" }}
+                      value={photoCaption}
+                      onChange={e => setPhotoCaption(e.target.value)}
+                      placeholder="Ej. Color cobrizo, antes del corte, uñas gel…"
+                      maxLength={200}
+                    />
+                    <label className="block text-xs font-medium" style={{ color: "var(--text)" }}>Fecha</label>
+                    <input
+                      type="date"
+                      className="w-full p-2 rounded text-sm"
+                      style={{ border: "1px solid var(--line)", background: "var(--surface)", color: "var(--ink)" }}
+                      value={photoDate}
+                      onChange={e => setPhotoDate(e.target.value)}
+                      required
+                    />
+                    {photoError && (
+                      <p className="text-xs m-0" style={{ color: "var(--bad)" }}>{photoError}</p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={photoSaving}
+                      className="salon-btn salon-btn-pri"
+                    >
+                      {photoSaving ? "Guardando…" : "Adjuntar imagen"}
+                    </button>
+                  </form>
+                )}
+
+                {!canEdit && photoError && (
+                  <p className="text-xs mb-2" style={{ color: "var(--bad)" }}>{photoError}</p>
+                )}
+
+                {photosLoading ? (
+                  <p className="text-sm" style={{ color: "var(--muted)" }}>Cargando galería…</p>
+                ) : photos.length === 0 ? (
+                  <p className="text-sm italic" style={{ color: "var(--muted)" }}>Aún no hay imágenes de este cliente.</p>
+                ) : (
+                  <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
+                    {photos.map(photo => (
+                      <figure key={photo.id} className="m-0">
+                        <button
+                          type="button"
+                          className="block w-full overflow-hidden"
+                          style={{ borderRadius: 16, border: "1px solid var(--line)", background: "var(--surface-2)" }}
+                          onClick={() => setViewer(photo)}
+                        >
+                          {photoUrls[photo.id] ? (
+                            <img
+                              src={photoUrls[photo.id]}
+                              alt={photo.caption}
+                              className="aspect-square w-full object-cover"
+                            />
+                          ) : (
+                            <div className="aspect-square w-full" />
+                          )}
+                        </button>
+                        <figcaption className="pt-2 text-center">
+                          <p className="text-sm font-medium leading-snug m-0" style={{ color: "var(--ink)" }}>{photo.caption}</p>
+                          <time className="block text-xs mt-1" style={{ color: "var(--muted)" }} dateTime={photo.takenOn.slice(0, 10)}>
+                            {formatDay(photo.takenOn)}
+                          </time>
+                        </figcaption>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePhoto(photo.id)}
+                            className="mt-1 text-xs hover:underline"
+                            style={{ color: "var(--bad)" }}
+                          >
+                            Quitar
+                          </button>
+                        )}
+                      </figure>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Stats */}
               <div>
-                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: "var(--muted)" }}>
                   Resumen de visitas
                 </h3>
                 <div className="grid grid-cols-3 gap-3">
@@ -426,9 +695,9 @@ export default function Customers() {
               {/* Notes */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                    Notas, alergias y fórmulas
-                  </h3>
+                <h3 className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
+                  Notas, alergias y fórmulas
+                </h3>
                   {!editingNotes && canEdit && (
                     <button
                       onClick={() => {
@@ -478,46 +747,34 @@ export default function Customers() {
                 )}
               </div>
 
-              {/* Recent bookings */}
-              <div>
-                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
-                  Citas recientes
-                </h3>
-                {profile.recentBookings.length === 0 ? (
-                  <p className="text-sm text-gray-400 italic">Aún no hay citas.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {profile.recentBookings.map(b => (
-                      <div
-                        key={b.bookingId}
-                        className="flex items-center justify-between bg-gray-50 rounded px-3 py-2 text-sm border border-gray-100"
-                      >
-                        <div>
-                          <span className="font-medium">
-                            {formatDate(b.bookingDate)}
-                          </span>
-                          <span className="text-gray-400 ml-2 text-xs">
-                            {b.startTime.substring(0, 5)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className="text-gray-600">
-                            {formatCurrency(b.totalPrice)}
-                          </span>
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                            STATUS_CLASS[b.status] ?? "bg-gray-100 text-gray-500"
-                          }`}>
-                            {statusEs(b.status)}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
             </div>
           ) : null}
+        </div>
+      )}
+
+      {viewer && photoUrls[viewer.id] && (
+        <div
+          className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-6"
+          onClick={() => setViewer(null)}
+        >
+          <figure className="m-0 max-w-3xl w-full" onClick={e => e.stopPropagation()}>
+            <img
+              src={photoUrls[viewer.id]}
+              alt={viewer.caption}
+              className="max-h-[70vh] w-full object-contain rounded-xl bg-black"
+            />
+            <figcaption className="text-center text-white mt-3">
+              <p className="text-base font-medium">{viewer.caption}</p>
+              <p className="text-sm text-white/80 mt-1">{formatDay(viewer.takenOn)}</p>
+            </figcaption>
+            <button
+              type="button"
+              onClick={() => setViewer(null)}
+              className="mt-3 mx-auto block text-sm text-white/80 hover:text-white"
+            >
+              Cerrar
+            </button>
+          </figure>
         </div>
       )}
 

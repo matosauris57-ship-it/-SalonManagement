@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -56,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IServiceRepository, ServiceRepository>();
         services.AddScoped<IStaffRepository, StaffRepository>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();
+        services.AddScoped<ICustomerPhotoRepository, CustomerPhotoRepository>();
         services.AddScoped<ISaleRepository, SaleRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
@@ -69,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<ICashDrawerRepository, CashDrawerRepository>();
         services.AddScoped<IDailyReconciliationRepository, DailyReconciliationRepository>();
         services.AddScoped<IBranchRepository, BranchRepository>();
+        services.AddScoped<IPlanRepository, PlanRepository>();
         services.AddScoped<ICurrentBranch, CurrentBranch>();
         services.AddScoped<IFinancialReportDocument, FinancialReportDocument>();
 
@@ -77,8 +80,26 @@ public static class DependencyInjection
 
         var jwtKey = configuration["Jwt:Key"];
         if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
-            throw new InvalidOperationException(
-                "Jwt:Key is missing or too short (min 32 chars). Configure it with User Secrets (Development) or environment variables (Production).");
+        {
+            var env = configuration["ASPNETCORE_ENVIRONMENT"]
+                ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+            if (!string.Equals(env, "Development", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "Jwt:Key is missing or too short (min 32 chars). Set it with the Jwt__Key environment variable. Do not store it in source or user secrets.");
+            }
+
+            jwtKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            if (configuration is not ConfigurationManager manager)
+            {
+                throw new InvalidOperationException(
+                    "Jwt:Key is missing or too short (min 32 chars). Set it with the Jwt__Key environment variable. Do not store it in source or user secrets.");
+            }
+
+            manager["Jwt:Key"] = jwtKey;
+            Console.Error.WriteLine(
+                "Jwt:Key no está configurada. Esta ejecución de Development usa una clave temporal que no se guarda.");
+        }
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>

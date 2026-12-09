@@ -1,8 +1,10 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Salon.API.Authorization;
+using Salon.API.Customers;
 using Salon.Application.Auth;
 using Salon.Application.UseCases.Customers;
+using Salon.Domain.Common;
 
 namespace Salon.API.Controllers;
 
@@ -34,6 +36,11 @@ public class CustomersController : ControllerBase
     private readonly SearchCustomersHandler _searchHandler;
     private readonly GetCustomerProfileHandler _profileHandler;
     private readonly GetCustomerAuditLogsHandler _auditHandler;
+    private readonly GetCustomerPhotosHandler _photosHandler;
+    private readonly AddCustomerPhotoHandler _addPhotoHandler;
+    private readonly GetCustomerPhotoFileHandler _photoFileHandler;
+    private readonly DeleteCustomerPhotoHandler _deletePhotoHandler;
+    private readonly IWebHostEnvironment _environment;
 
     public CustomersController(
         CreateCustomerHandler createHandler,
@@ -44,7 +51,12 @@ public class CustomersController : ControllerBase
         GetCustomerByIdHandler getByIdHandler,
         SearchCustomersHandler searchHandler,
         GetCustomerProfileHandler profileHandler,
-        GetCustomerAuditLogsHandler auditHandler)
+        GetCustomerAuditLogsHandler auditHandler,
+        GetCustomerPhotosHandler photosHandler,
+        AddCustomerPhotoHandler addPhotoHandler,
+        GetCustomerPhotoFileHandler photoFileHandler,
+        DeleteCustomerPhotoHandler deletePhotoHandler,
+        IWebHostEnvironment environment)
     {
         _createHandler = createHandler;
         _updateHandler = updateHandler;
@@ -55,6 +67,11 @@ public class CustomersController : ControllerBase
         _searchHandler = searchHandler;
         _profileHandler = profileHandler;
         _auditHandler = auditHandler;
+        _photosHandler = photosHandler;
+        _addPhotoHandler = addPhotoHandler;
+        _photoFileHandler = photoFileHandler;
+        _deletePhotoHandler = deletePhotoHandler;
+        _environment = environment;
     }
 
     // POST /api/customers
@@ -196,5 +213,83 @@ public class CustomersController : ControllerBase
     {
         var logs = await _auditHandler.Handle(id);
         return Ok(logs);
+    }
+
+    /// <summary>Galería de imágenes del historial del cliente, de la más reciente a la más antigua.</summary>
+    [HttpGet("{id:int}/photos")]
+    [RequirePermission("clientes.ver", "citas.ver", "agenda.ver")]
+    public async Task<IActionResult> GetPhotos(int id)
+    {
+        var photos = await _photosHandler.Handle(id);
+        return Ok(photos);
+    }
+
+    /// <summary>Adjunta una imagen al historial e indica de qué se trata y en qué fecha.</summary>
+    [HttpPost("{id:int}/photos")]
+    [RequirePermission("clientes.editar")]
+    [RequestSizeLimit(CustomerPhotoFiles.MaxBytes + 1_000_000)]
+    public async Task<IActionResult> AddPhoto(int id, [FromForm] AddCustomerPhotoForm form)
+    {
+        if (form.File is null || form.File.Length == 0)
+            throw new DomainException("Image is required.", "Adjunta una imagen.");
+        if (form.File.Length > CustomerPhotoFiles.MaxBytes)
+            throw new DomainException("Image is too large.", "La imagen no puede superar 8 MB.");
+
+        var extension = Path.GetExtension(form.File.FileName);
+        if (!CustomerPhotoFiles.TryContentType(extension, out var contentType))
+            throw new DomainException("Unsupported image.", "Usa una imagen JPG, PNG, WEBP o GIF.");
+
+        await using var buffer = new MemoryStream();
+        await form.File.CopyToAsync(buffer);
+        var bytes = buffer.ToArray();
+        if (!CustomerPhotoFiles.LooksLikeImage(bytes, extension))
+            throw new DomainException("Invalid image.", "El archivo no es una imagen válida.");
+
+        var storedName = $"{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
+        var directory = CustomerPhotoFiles.DirectoryFor(_environment.ContentRootPath, id);
+        Directory.CreateDirectory(directory);
+        var fullPath = CustomerPhotoFiles.PathFor(_environment.ContentRootPath, id, storedName);
+        await System.IO.File.WriteAllBytesAsync(fullPath, bytes);
+
+        try
+        {
+            var photo = await _addPhotoHandler.Handle(new AddCustomerPhotoCommand
+            {
+                CustomerId = id,
+                Caption = form.Caption,
+                StoredFileName = storedName,
+                ContentType = contentType,
+                TakenOn = form.TakenOn
+            });
+            return Ok(photo);
+        }
+        catch
+        {
+            if (System.IO.File.Exists(fullPath))
+                System.IO.File.Delete(fullPath);
+            throw;
+        }
+    }
+
+    [HttpGet("{id:int}/photos/{photoId:int}/file")]
+    [RequirePermission("clientes.ver", "citas.ver", "agenda.ver")]
+    public async Task<IActionResult> GetPhotoFile(int id, int photoId)
+    {
+        var photo = await _photoFileHandler.Handle(id, photoId);
+        var path = CustomerPhotoFiles.PathFor(_environment.ContentRootPath, id, photo.StoredFileName);
+        if (!System.IO.File.Exists(path))
+            return NotFound();
+        return PhysicalFile(path, photo.ContentType);
+    }
+
+    [HttpDelete("{id:int}/photos/{photoId:int}")]
+    [RequirePermission("clientes.editar")]
+    public async Task<IActionResult> DeletePhoto(int id, int photoId)
+    {
+        var photo = await _deletePhotoHandler.Handle(id, photoId);
+        var path = CustomerPhotoFiles.PathFor(_environment.ContentRootPath, id, photo.StoredFileName);
+        if (System.IO.File.Exists(path))
+            System.IO.File.Delete(path);
+        return NoContent();
     }
 }

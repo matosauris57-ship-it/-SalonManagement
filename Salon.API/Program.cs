@@ -103,6 +103,9 @@ try
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         var identitySync = scope.ServiceProvider.GetRequiredService<IIdentitySyncService>();
 
+        if (db.Database.IsRelational())
+            await db.Database.MigrateAsync();
+
         await identitySync.EnsureRolesAsync();
 
         await OwnerBootstrapper.EnsureOwnerAsync(

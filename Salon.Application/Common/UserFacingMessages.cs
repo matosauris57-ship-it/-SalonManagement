@@ -34,6 +34,8 @@ public static class UserFacingMessages
             "User" => "el usuario",
             "Product" => "el producto",
             "Branch" => "la sucursal",
+            "Plan" => "el plan",
+            "CustomerPhoto" => "la imagen",
             _ => "el registro"
         };
 
@@ -82,6 +84,7 @@ public static class UserFacingMessages
         ("Invalid refresh token", "Tu sesión expiró. Vuelve a entrar."),
         ("Refresh token is expired", "Tu sesión expiró. Vuelve a entrar."),
         ("Invalid email or password", "El correo o la contraseña no son correctos."),
+        ("Invalid credentials.", "Usuario o contraseña incorrectos."),
         ("was modified by another user", "Otra persona acaba de modificar este registro. Recarga la página e inténtalo de nuevo."),
         ("unexpected error", "Ocurrió un error inesperado. Inténtalo de nuevo.")
     ];

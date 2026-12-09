@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import toast from "react-hot-toast";
 import api from "../api/axios";
 import { can } from "../auth/permissions";
 import { statusEs } from "../i18n/es";
@@ -15,9 +17,10 @@ interface Booking {
   totalPrice: number;
   status: string;
   notes: string | null;
+  warning?: string | null;
 }
-interface StaffMember { id: number; fullName: string; }
-interface Service     { id: number; name: string; }
+interface StaffMember { id: number; fullName: string; status?: string; }
+interface Service     { id: number; name: string; durationMinutes?: number; status?: string; }
 interface Customer    { id: number; fullName: string; phone: string; }
 
 // ── Constants ──────────────────────────────────────────────────────
@@ -50,8 +53,78 @@ function formatTime(time: string) {
   return time.substring(0, 5);
 }
 
+function placeOverlapping(bookings: Booking[]) {
+  const sorted = [...bookings].sort(
+    (a, b) => toMinutes(a.startTime) - toMinutes(b.startTime) || a.id - b.id
+  );
+  const placed: { booking: Booking; col: number; cols: number }[] = [];
+  let cluster: { booking: Booking; col: number }[] = [];
+  let clusterEnd = -1;
+  const columnEnds: number[] = [];
+
+  const flush = () => {
+    const cols = cluster.reduce((max, item) => Math.max(max, item.col + 1), 1);
+    for (const item of cluster) placed.push({ booking: item.booking, col: item.col, cols });
+    cluster = [];
+    clusterEnd = -1;
+    columnEnds.length = 0;
+  };
+
+  for (const booking of sorted) {
+    const start = toMinutes(booking.startTime);
+    const end = toMinutes(booking.endTime);
+    if (cluster.length > 0 && start >= clusterEnd) flush();
+
+    let col = columnEnds.findIndex(columnEnd => columnEnd <= start);
+    if (col < 0) {
+      col = columnEnds.length;
+      columnEnds.push(end);
+    } else {
+      columnEnds[col] = end;
+    }
+    cluster.push({ booking, col });
+    clusterEnd = Math.max(clusterEnd, end);
+  }
+  if (cluster.length > 0) flush();
+  return placed;
+}
+
 function dateKey(d: Date) {
-  return d.toISOString().split("T")[0];
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function parseLocalDate(key: string) {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+function todayIsoDate() {
+  return dateKey(new Date());
+}
+
+function toHhMm(value: string | undefined | null): string {
+  if (!value) return "09:00";
+  const match = String(value).match(/(\d{1,2}):(\d{2})/);
+  if (!match) return "09:00";
+  return `${match[1].padStart(2, "0")}:${match[2]}`;
+}
+
+function toMinutesClock(value: string) {
+  const [h, m] = toHhMm(value).split(":").map(Number);
+  return h * 60 + m;
+}
+
+function extractError(err: unknown): string {
+  const data = (err as { response?: { data?: { error?: string; title?: string; errors?: Record<string, string[]> } } }).response?.data;
+  if (data?.error) return data.error;
+  if (data?.errors) {
+    return Object.values(data.errors).flat().join(" ") || "Revisa los datos de la cita.";
+  }
+  if (data?.title) return data.title;
+  return "No se pudo guardar la cita. Inténtalo de nuevo.";
 }
 
 function generateTimeSlots() {
@@ -300,7 +373,7 @@ function MonthView({
 // ── Week View ──────────────────────────────────────────────────────
 function WeekView({
   monday, bookings, services, customers, today,
-  onSelectBooking,
+  onSelectBooking, onSlotClick,
 }: {
   monday: Date;
   bookings: Booking[];
@@ -309,6 +382,7 @@ function WeekView({
   customers: Customer[];
   today: string;
   onSelectBooking: (b: Booking) => void;
+  onSlotClick?: (dateStr: string, time: string) => void;
 }) {
   const days = weekDays(monday);
 
@@ -366,13 +440,15 @@ function WeekView({
                 {TIME_SLOTS.map(slot => (
                   <div
                     key={slot}
-                    className={`border-b ${slot.endsWith(":00") ? "border-gray-100" : "border-gray-50"}`}
+                    className={`border-b ${slot.endsWith(":00") ? "border-gray-100" : "border-gray-50"} ${onSlotClick ? "cursor-pointer hover:bg-teal-50/70" : ""}`}
                     style={{ height: `${SLOT_HEIGHT}px` }}
+                    onClick={onSlotClick ? () => onSlotClick(key, slot) : undefined}
+                    title={onSlotClick ? `Agendar ${key} a las ${slot}` : undefined}
                   />
                 ))}
 
                 {/* Booking blocks */}
-                {dayBooks.map(b => {
+                {placeOverlapping(dayBooks).map(({ booking: b, col, cols }) => {
                   const startMins = toMinutes(b.startTime);
                   const endMins   = toMinutes(b.endTime);
                   const topPx     = ((startMins - dayStart) / SLOT_MINUTES) * SLOT_HEIGHT;
@@ -380,12 +456,18 @@ function WeekView({
                   const color     = STATUS_BLOCK[b.status] ?? "bg-gray-400 text-white";
                   const customer  = customers.find(c => c.id === b.customerId);
                   const service   = services.find(s => s.id === b.serviceId);
+                  const width     = 100 / cols;
 
                   return (
                     <div
                       key={b.id}
-                      className={`absolute left-1 right-1 ${color} rounded-md px-1.5 py-1 overflow-hidden cursor-pointer hover:opacity-85 transition-opacity shadow-sm`}
-                      style={{ top: `${topPx}px`, height: `${heightPx}px` }}
+                      className={`absolute ${color} rounded-md px-1.5 py-1 overflow-hidden cursor-pointer hover:opacity-85 transition-opacity shadow-sm`}
+                      style={{
+                        top: `${topPx}px`,
+                        height: `${heightPx}px`,
+                        left: `calc(${col * width}% + 2px)`,
+                        width: `calc(${width}% - 4px)`,
+                      }}
                       onClick={() => onSelectBooking(b)}
                     >
                       <p className="text-[11px] font-bold truncate leading-tight">
@@ -416,6 +498,7 @@ function WeekView({
 // ── Main Calendar ──────────────────────────────────────────────────
 export default function Calendar() {
   const canFilterStaff = can("profesionales.ver");
+  const canCreate = can("citas.crear");
   const now   = new Date();
   const today = dateKey(now);
 
@@ -429,6 +512,17 @@ export default function Calendar() {
   const [selectedStaff, setSelectedStaff] = useState<number | null>(null);
   const [popup,         setPopup]         = useState<Booking | null>(null);
   const [actionError,   setActionError]   = useState<string | null>(null);
+  const [scheduleOpen,  setScheduleOpen]  = useState(false);
+  const [saving,        setSaving]        = useState(false);
+  const [formError,     setFormError]     = useState<string | null>(null);
+  const [form, setForm] = useState({
+    customerId: 0,
+    staffId: 0,
+    serviceId: 0,
+    bookingDate: "",
+    startTime: "09:00",
+    notes: "",
+  });
 
   useEffect(() => { fetchData(); }, []);
 
@@ -481,10 +575,83 @@ export default function Calendar() {
 
   const goToday = () => setCurrentDate(new Date());
 
-  // When a month day cell is clicked, switch to week view for that week
+  const activeStaff = useMemo(
+    () => staffList.filter(s => !s.status || s.status === "Active"),
+    [staffList]
+  );
+  const activeServices = useMemo(
+    () => services.filter(s => !s.status || s.status === "Active"),
+    [services]
+  );
+  const prerequisitesMissing =
+    customers.length === 0 || activeStaff.length === 0 || activeServices.length === 0;
+
+  const slotWarning = useMemo(() => {
+    if (!form.staffId || !form.serviceId || !form.bookingDate || !form.startTime) return null;
+    const service = services.find(s => s.id === form.serviceId);
+    const duration = service?.durationMinutes ?? 30;
+    const start = toMinutesClock(form.startTime);
+    const end = start + duration;
+    return bookings.some(b => {
+      if (b.staffId !== form.staffId || b.status === "Cancelled") return false;
+      if (String(b.bookingDate).substring(0, 10) !== form.bookingDate) return false;
+      return start < toMinutes(b.endTime) && end > toMinutes(b.startTime);
+    })
+      ? "Este profesional ya tiene otra cita en ese horario. Puedes agendarla igual."
+      : null;
+  }, [bookings, form.bookingDate, form.serviceId, form.staffId, form.startTime, services]);
+
+  const openSchedule = (dateStr: string, startTime: string) => {
+    setPopup(null);
+    setFormError(null);
+    setForm({
+      customerId: 0,
+      staffId: selectedStaff ?? 0,
+      serviceId: 0,
+      bookingDate: dateStr,
+      startTime,
+      notes: "",
+    });
+    setScheduleOpen(true);
+  };
+
+  // A day click stays on the agenda and opens the booking form for that date.
   const handleDayClick = (dateStr: string) => {
-    setCurrentDate(new Date(dateStr));
+    const day = parseLocalDate(dateStr);
+    setCurrentDate(day);
+    if (canCreate) {
+      openSchedule(dateStr, "09:00");
+      return;
+    }
     setView("week");
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!form.customerId || !form.staffId || !form.serviceId || !form.bookingDate || !form.startTime) {
+      setFormError("Completa cliente, profesional, servicio, fecha y hora.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = (await api.post<Booking>("/bookings", {
+        customerId: form.customerId,
+        staffId: form.staffId,
+        serviceId: form.serviceId,
+        bookingDate: form.bookingDate,
+        startTime: `${toHhMm(form.startTime)}:00`,
+        notes: form.notes.trim() ? form.notes.trim() : null,
+      })).data;
+      if (saved.warning) toast(saved.warning, { icon: "!" });
+      else toast.success("Cita creada");
+      setScheduleOpen(false);
+      await fetchData();
+    } catch (err) {
+      setFormError(extractError(err));
+    } finally {
+      setSaving(false);
+    }
   };
 
   // ── Filter bookings ──────────────────────────────────────────────
@@ -614,6 +781,7 @@ export default function Calendar() {
           customers={customers}
           today={today}
           onSelectBooking={setPopup}
+          onSlotClick={canCreate ? openSchedule : undefined}
         />
       )}
 
@@ -625,10 +793,146 @@ export default function Calendar() {
             {status}
           </div>
         ))}
-        {view === "month" && (
-          <span className="text-xs text-gray-400 ml-auto">Click a day to open week view</span>
-        )}
+        <span className="text-xs text-gray-400 ml-auto">
+          {canCreate
+            ? (view === "month"
+              ? "Pulsa un día para agendar esa fecha"
+              : "Pulsa un horario libre para agendar")
+            : "Pulsa un día para ver esa semana"}
+        </span>
       </div>
+
+      {scheduleOpen && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => !saving && setScheduleOpen(false)}>
+          <div className="bg-white rounded-lg p-6 w-full max-w-[460px] shadow-xl" onClick={e => e.stopPropagation()}>
+            <h2 className="text-xl font-bold mb-1">Agendar cita</h2>
+            <p className="text-sm text-gray-500 mb-4">
+              {parseLocalDate(form.bookingDate).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}
+              {" · "}{form.startTime}
+            </p>
+
+            {formError && (
+              <div className="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded">
+                {formError}
+              </div>
+            )}
+
+            {prerequisitesMissing && (
+              <div className="mb-4 rounded border border-amber-200 bg-amber-50 text-amber-900 text-sm px-3 py-2">
+                Para agendar hace falta al menos un cliente, un profesional activo y un servicio activo.
+                {" "}
+                <Link className="underline" to="/customers">Clientes</Link>
+                {", "}
+                <Link className="underline" to="/staff">Profesionales</Link>
+                {" y "}
+                <Link className="underline" to="/services">Servicios</Link>.
+              </div>
+            )}
+
+            <form onSubmit={e => void handleSubmit(e)} className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium mb-1">Cliente *</label>
+                <select
+                  className="w-full border p-2 rounded text-sm"
+                  value={form.customerId || ""}
+                  onChange={e => setForm({ ...form, customerId: Number(e.target.value) })}
+                  required
+                >
+                  <option value="">Elegir cliente…</option>
+                  {customers.map(c => (
+                    <option key={c.id} value={c.id}>{c.fullName} — {c.phone}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Profesional *</label>
+                <select
+                  className="w-full border p-2 rounded text-sm"
+                  value={form.staffId || ""}
+                  onChange={e => setForm({ ...form, staffId: Number(e.target.value) })}
+                  required
+                >
+                  <option value="">Elegir profesional…</option>
+                  {activeStaff.map(s => (
+                    <option key={s.id} value={s.id}>{s.fullName}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Servicio *</label>
+                <select
+                  className="w-full border p-2 rounded text-sm"
+                  value={form.serviceId || ""}
+                  onChange={e => setForm({ ...form, serviceId: Number(e.target.value) })}
+                  required
+                >
+                  <option value="">Elegir servicio…</option>
+                  {activeServices.map(s => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}{s.durationMinutes ? ` (${s.durationMinutes} min)` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Fecha *</label>
+                  <input
+                    type="date"
+                    className="w-full border p-2 rounded text-sm"
+                    value={form.bookingDate}
+                    min={todayIsoDate()}
+                    onChange={e => setForm({ ...form, bookingDate: e.target.value })}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Hora *</label>
+                  <input
+                    type="time"
+                    className="w-full border p-2 rounded text-sm"
+                    value={form.startTime}
+                    onChange={e => setForm({ ...form, startTime: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+              {slotWarning && (
+                <div className="rounded border border-amber-300 bg-amber-50 text-amber-900 text-sm px-3 py-2">
+                  {slotWarning}
+                </div>
+              )}
+              <div>
+                <label className="block text-sm font-medium mb-1">Notas</label>
+                <textarea
+                  className="w-full border p-2 rounded text-sm"
+                  rows={2}
+                  value={form.notes}
+                  maxLength={500}
+                  onChange={e => setForm({ ...form, notes: e.target.value })}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setScheduleOpen(false)}
+                  disabled={saving}
+                  className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-sm"
+                >
+                  Cerrar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving || prerequisitesMissing}
+                  className="px-4 py-2 rounded bg-teal-600 text-white hover:bg-teal-700 text-sm disabled:opacity-60"
+                >
+                  {saving ? "Guardando…" : "Agendar"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ── Popup ───────────────────────────────────────────────── */}
       {popup && (

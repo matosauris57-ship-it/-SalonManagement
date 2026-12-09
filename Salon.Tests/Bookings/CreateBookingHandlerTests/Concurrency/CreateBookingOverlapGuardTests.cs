@@ -12,7 +12,7 @@ namespace Salon.Tests.Bookings.CreateBookingHandlerTests.Concurrency;
 public class CreateBookingOverlapGuardTests
 {
     [Fact]
-    public async Task Handle_WhenOverlapDetectedInsideTransaction_ThrowsDomainException()
+    public async Task Handle_WhenAnotherBookingOccupiesTheSlot_StillCreatesTheBooking()
     {
         var bookingRepo = new Mock<IBookingRepository>();
         var serviceRepo = new Mock<IServiceRepository>();
@@ -60,9 +60,8 @@ public class CreateBookingOverlapGuardTests
             StartTime = new TimeSpan(10, 0, 0)
         });
 
-        await act.Should().ThrowAsync<DomainException>()
-            .WithMessage("*already booked*");
+        await act.Should().NotThrowAsync();
 
-        bookingRepo.Verify(r => r.AddAsync(It.IsAny<Booking>()), Times.Never);
+        bookingRepo.Verify(r => r.AddAsync(It.IsAny<Booking>()), Times.Once);
     }
 }

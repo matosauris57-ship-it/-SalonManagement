@@ -100,7 +100,7 @@ public class ServicesController : ControllerBase
     /// Soft-deleted services are excluded automatically.
     /// </summary>
     [HttpGet]
-    [RequirePermission("servicios.ver", "citas.ver", "agenda.ver")]
+    [RequirePermission("servicios.ver", "citas.ver", "agenda.ver", "planes.crear", "planes.editar")]
     public async Task<IActionResult> GetAll()
     {
         var services = await _getAllHandler.Handle();

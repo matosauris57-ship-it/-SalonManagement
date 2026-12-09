@@ -7,18 +7,22 @@ namespace Salon.IntegrationTests;
 
 public class AuthLoginTests : IClassFixture<CustomWebApplicationFactory>
 {
+    private readonly CustomWebApplicationFactory _factory;
     private readonly HttpClient _client;
 
     public AuthLoginTests(CustomWebApplicationFactory factory)
-        => _client = factory.CreateClient();
+    {
+        _factory = factory;
+        _client = factory.CreateClient();
+    }
 
     [Fact]
     public async Task Login_WithBootstrappedOwner_ReturnsTokens()
     {
         var response = await _client.PostAsJsonAsync("/api/auth/login", new LoginCommand
         {
-            Email = "owner@salon.com",
-            Password = "ChangeMe123!x"
+            Email = _factory.OwnerEmail,
+            Password = _factory.OwnerPassword
         });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -35,8 +39,8 @@ public class AuthLoginTests : IClassFixture<CustomWebApplicationFactory>
     {
         var response = await _client.PostAsJsonAsync("/api/auth/login", new LoginCommand
         {
-            Email = "nobody@salon.com",
-            Password = "BadPassword1!"
+            Email = $"nobody.{Guid.NewGuid():N}@example.test",
+            Password = "Aa1!" + Guid.NewGuid().ToString("N")
         });
 
         response.StatusCode.Should().BeOneOf(HttpStatusCode.Unauthorized, HttpStatusCode.TooManyRequests);

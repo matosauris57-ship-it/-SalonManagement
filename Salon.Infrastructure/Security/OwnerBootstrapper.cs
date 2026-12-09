@@ -12,8 +12,8 @@ namespace Salon.Infrastructure.Security;
 
 /// <summary>
 /// Creates the first Owner account when the Users table is empty.
-/// Credentials come only from configuration / environment / user-secrets —
-/// never hardcoded defaults in source.
+/// Credentials come only from environment variables for that process —
+/// never from source, appsettings, or user secrets.
 /// </summary>
 public static class OwnerBootstrapper
 {
@@ -34,8 +34,8 @@ public static class OwnerBootstrapper
         {
             logger.LogWarning(
                 "No users in database and Seed:Enabled is false. " +
-                "Set Seed:Enabled=true plus Seed:OwnerEmail / Seed:OwnerPassword " +
-                "(user-secrets or environment variables) to bootstrap the first Owner.");
+                "Set Seed__Enabled, Seed__OwnerEmail and Seed__OwnerPassword " +
+                "as environment variables to bootstrap the first Owner.");
             return;
         }
 

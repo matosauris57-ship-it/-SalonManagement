@@ -9,6 +9,7 @@ const RECEPTION = [
   "clientes.ver", "clientes.crear", "clientes.editar",
   "profesionales.ver",
   "servicios.ver", "servicios.crear",
+  "planes.ver", "planes.crear",
   "productos.ver", "productos.editar",
   "horario.ver",
 ];
@@ -45,6 +46,7 @@ const LANDING: { path: string; allow: () => boolean }[] = [
   { path: "/customers", allow: () => can("clientes.ver") },
   { path: "/staff", allow: () => can("profesionales.ver") },
   { path: "/services", allow: () => can("servicios.ver") },
+  { path: "/plans", allow: () => can("planes.ver") },
   { path: "/inventory", allow: () => can("productos.ver") },
   { path: "/sales", allow: () => can("ventas.ver") },
   { path: "/conciliacion", allow: () => can("ventas.ver") },

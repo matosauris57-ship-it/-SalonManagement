@@ -36,9 +36,11 @@ const I = {
   shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
   clipboard: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
   logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+  site: "M3 9l9-7 9 7v11a2 2 0 0 1-2 2h-6M9 22V12h6v10",
   percent: "M19 5L5 19M9 6.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zm11 11a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
   wallet: "M21 12V7H5a2 2 0 0 1 0-4h14v4M3 5v14a2 2 0 0 0 2 2h16v-5M3 5a2 2 0 0 0-2 2v3h20M23 12h-4a2 2 0 0 0 0 4h4v-4z",
   box: "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12",
+  layers: "M12 2l9 5-9 5-9-5 9-5z M3 12l9 5 9-5 M3 17l9 5 9-5",
   settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z",
 };
 
@@ -164,6 +166,21 @@ export default function Sidebar({
       <BranchSwitcher />
 
       <nav className="flex flex-col gap-0.5 flex-1 overflow-y-auto" aria-label="Principal">
+        <a
+          href="/ive-beauty.html"
+          onClick={onNavigate}
+          className="flex items-center gap-2.5 px-2.5 py-2 rounded-[15px] text-[14px] transition-colors"
+          style={{ color: "var(--text)" }}
+          onMouseEnter={e => {
+            e.currentTarget.style.background = "var(--surface-2)";
+          }}
+          onMouseLeave={e => {
+            e.currentTarget.style.background = "transparent";
+          }}
+        >
+          <Icon d={I.site} size={17} />
+          <span>Sitio del salón</span>
+        </a>
         <SectionLabel label="Principal" />
         {can("dashboard.ver") && nav("/dashboard", I.home, "Dashboard", "/dashboard")}
         {can("agenda.ver") && nav("/calendar", I.calendar, "Agenda", "/calendar")}
@@ -171,6 +188,7 @@ export default function Sidebar({
         {can("clientes.ver") && nav("/customers", I.users2, "Clientes", "/customers")}
         {can("profesionales.ver") && nav("/staff", I.user, "Profesionales", "/staff")}
         {can("servicios.ver") && nav("/services", I.wrench, "Servicios", "/services")}
+        {can("planes.ver") && nav("/plans", I.layers, "Planes", "/plans")}
         {can("productos.ver") && nav("/inventory", I.box, "Productos", "/inventory")}
         {canAny("horario.ver", "cuentas.ver", "pagos.ver", "correos.ver", "sucursales.ver") &&
           nav("/configuracion", I.settings, "Configuración", "/configuracion")}

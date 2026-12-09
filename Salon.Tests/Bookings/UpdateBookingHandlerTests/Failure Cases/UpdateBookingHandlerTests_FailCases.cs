@@ -78,38 +78,34 @@ namespace Salon.Tests.Bookings.UpdateBookingHandlerTests.Failure_Cases
         // -- Overlap with a different booking --------------------------
 
         [Fact]
-        public async Task Handle_OverlapWithDifferentBooking_ThrowsDomainException()
+        public async Task Handle_OverlapWithDifferentBooking_StillUpdates()
         {
-            // Arrange — slot taken by another booking (not booking 5)
             SetupOverlap(returns: true);
 
             var act = () => _handler.Handle(BuildCommand(startHour: 10));
 
-            await act.Should()
-                .ThrowAsync<DomainException>()
-                .WithMessage("*conflicts*");
+            await act.Should().NotThrowAsync();
+            _bookingRepo.Verify(r => r.UpdateAsync(It.IsAny<Booking>()), Times.Once);
         }
 
         [Fact]
-        public async Task Handle_OverlapExists_NeverCallsUpdateAsync()
+        public async Task Handle_OverlapExists_StillCallsUpdateAsync()
         {
-            // Arrange — rejected updates must never be persisted
             SetupOverlap(returns: true);
 
-            try { await _handler.Handle(BuildCommand(startHour: 10)); } catch { /* expected */ }
+            await _handler.Handle(BuildCommand(startHour: 10));
 
-            _bookingRepo.Verify(r => r.UpdateAsync(It.IsAny<Booking>()), Times.Never);
+            _bookingRepo.Verify(r => r.UpdateAsync(It.IsAny<Booking>()), Times.Once);
         }
 
         [Fact]
-        public async Task Handle_OverlapExists_NeverWritesAuditLog()
+        public async Task Handle_OverlapExists_StillWritesAuditLog()
         {
-            // Arrange — no audit entry should be written for a rejected update
             SetupOverlap(returns: true);
 
-            try { await _handler.Handle(BuildCommand(startHour: 10)); } catch { /* expected */ }
+            await _handler.Handle(BuildCommand(startHour: 10));
 
-            _auditLog.Verify(a => a.AddAsync(It.IsAny<AuditLog>()), Times.Never);
+            _auditLog.Verify(a => a.AddAsync(It.IsAny<AuditLog>()), Times.Once);
         }
 
         // -- Booking not found -----------------------------------------

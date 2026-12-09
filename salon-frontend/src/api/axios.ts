@@ -21,9 +21,17 @@ export function setBranchId(id: number) {
   localStorage.setItem(BRANCH_KEY, String(id));
 }
 
+function requestUrl(config: { baseURL?: string; url?: string }) {
+  return `${config.baseURL ?? ""}${config.url ?? ""}`;
+}
+
+function isLoginRequest(config: { baseURL?: string; url?: string }) {
+  return requestUrl(config).includes("/auth/login");
+}
+
 api.interceptors.request.use(config => {
   const token = getAccessToken();
-  if (token) {
+  if (token && !isLoginRequest(config)) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   const branchId = getBranchId();
@@ -61,7 +69,7 @@ api.interceptors.response.use(
   response => response,
   async error => {
     const original = error.config;
-    if (error.response?.status === 401 && original && !original._retry) {
+    if (error.response?.status === 401 && original && !original._retry && !isLoginRequest(original)) {
       original._retry = true;
       try {
         refreshPromise ??= refreshAccessToken().finally(() => { refreshPromise = null; });

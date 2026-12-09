@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Salon.Application.Auth;
+using Salon.Application.Common;
 using Salon.Application.UseCases.Auth;
 
 namespace Salon.API.Controllers;
@@ -39,7 +40,7 @@ public class AuthController : ControllerBase
     {
         var result = await _loginHandler.Handle(command);
         if (!result.Succeeded)
-            return Unauthorized(new { error = result.Error, code = "UNAUTHORIZED" });
+            return Unauthorized(new { error = UserFacingMessages.Translate(result.Error ?? ""), code = "UNAUTHORIZED" });
 
         return Ok(result.Response);
     }

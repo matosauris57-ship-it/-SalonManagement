@@ -41,4 +41,10 @@ public class BookingDto
 
     /// <summary>UTC timestamp of the soft-delete, or null if not deleted.</summary>
     public DateTime? DeletedAt { get; set; }
+
+    /// <summary>
+    /// Shown when the staff member already has another booking in this window.
+    /// The booking is still saved.
+    /// </summary>
+    public string? Warning { get; set; }
 }

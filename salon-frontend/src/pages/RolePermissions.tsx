@@ -48,6 +48,9 @@ function withImplied(code: string, selected: Set<string>, modules: ModuleDef[], 
     next.add("profesionales.ver");
     next.add("servicios.ver");
   }
+  if (code === "planes.crear" || code === "planes.editar") {
+    next.add("servicios.ver");
+  }
   return next;
 }
 

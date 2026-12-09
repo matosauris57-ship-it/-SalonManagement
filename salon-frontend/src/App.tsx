@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Login           from "./auth/Login";
@@ -9,6 +10,7 @@ import Calendar           from "./pages/Calendar";
 import Customers          from "./pages/Customers";
 import Bookings           from "./pages/Bookings";
 import Services           from "./pages/Services";
+import Plans              from "./pages/Plans";
 import Staff              from "./pages/Staff";
 import Sales              from "./pages/Sales";
 import Reconciliation     from "./pages/Reconciliation";
@@ -23,11 +25,18 @@ import EmailTemplates from "./pages/EmailTemplates";
 import SmtpSettingsPage from "./pages/SmtpSettings";
 import Branches from "./pages/Branches";
 
+function PublicSalon() {
+  useEffect(() => {
+    window.location.replace("/ive-beauty.html" + window.location.search + window.location.hash);
+  }, []);
+  return null;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/" element={<PublicSalon />} />
 
         {/* Public */}
         <Route path="/login" element={<Login />} />
@@ -70,6 +79,12 @@ export default function App() {
         <Route path="/services" element={
           <RequireAuth permission="servicios.ver">
             <DashboardLayout><Services /></DashboardLayout>
+          </RequireAuth>
+        } />
+
+        <Route path="/plans" element={
+          <RequireAuth permission="planes.ver">
+            <DashboardLayout><Plans /></DashboardLayout>
           </RequireAuth>
         } />
 

@@ -22,6 +22,8 @@ public static class PermissionCatalog
             Act("ver", "Ver"), Act("crear", "Crear"), Act("editar", "Editar"), Act("eliminar", "Eliminar")),
         Mod("servicios", "Servicios", "Carta de servicios.",
             Act("ver", "Ver"), Act("crear", "Crear"), Act("editar", "Editar"), Act("eliminar", "Eliminar")),
+        Mod("planes", "Planes", "Paquetes con varios servicios y un precio propio.",
+            Act("ver", "Ver"), Act("crear", "Crear"), Act("editar", "Editar"), Act("eliminar", "Eliminar")),
         Mod("productos", "Productos", "Inventario del salón.",
             Act("ver", "Ver"), Act("crear", "Crear"), Act("editar", "Editar")),
         Mod("ventas", "Ventas", "Cobros, reembolsos, anulaciones y la conciliación del día.",
@@ -66,6 +68,7 @@ public static class PermissionCatalog
         "clientes.ver", "clientes.crear", "clientes.editar",
         "profesionales.ver",
         "servicios.ver", "servicios.crear",
+        "planes.ver", "planes.crear",
         "productos.ver", "productos.editar",
         "horario.ver",
     ];

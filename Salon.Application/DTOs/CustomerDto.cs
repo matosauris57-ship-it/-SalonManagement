@@ -69,9 +69,13 @@ public class CustomerProfileDto
 
     /// <summary>
     /// The 5 most recent bookings for this customer, newest first.
-    /// Shown on the customer detail screen so staff can see visit history at a glance.
     /// </summary>
     public List<CustomerBookingHistoryDto> RecentBookings { get; set; } = new();
+
+    /// <summary>
+    /// Every appointment for this customer, newest first, with the service and professional.
+    /// </summary>
+    public List<CustomerBookingHistoryDto> WorkHistory { get; set; } = new();
 }
 
 /// <summary>
@@ -99,4 +103,23 @@ public class CustomerBookingHistoryDto
 
     /// <summary>Booking status: Pending | Confirmed | Completed | Cancelled.</summary>
     public string Status { get; set; } = string.Empty;
+
+    /// <summary>Name of the service that was performed.</summary>
+    public string ServiceName { get; set; } = string.Empty;
+
+    /// <summary>Name of the professional who performed it.</summary>
+    public string StaffName { get; set; } = string.Empty;
+
+    /// <summary>Notes written on the appointment.</summary>
+    public string? Notes { get; set; }
+}
+
+/// <summary>Imagen adjunta al historial de un cliente.</summary>
+public class CustomerPhotoDto
+{
+    public int Id { get; set; }
+    public int CustomerId { get; set; }
+    public string Caption { get; set; } = string.Empty;
+    public DateTime TakenOn { get; set; }
+    public DateTime CreatedAt { get; set; }
 }

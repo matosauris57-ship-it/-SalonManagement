@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +11,11 @@ namespace Salon.IntegrationTests;
 
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
+    public string OwnerEmail { get; } = $"owner.{Guid.NewGuid():N}@example.test";
+    public string OwnerPassword { get; } = "Aa1!" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
+
+    private readonly string _jwtKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -19,9 +25,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Seed:Enabled"] = "true",
-                ["Seed:OwnerEmail"] = "owner@salon.com",
-                ["Seed:OwnerPassword"] = "ChangeMe123!x",
-                ["Jwt:Key"] = "INTEGRATION_TEST_JWT_KEY_AT_LEAST_32_CHARS_LONG",
+                ["Seed:OwnerEmail"] = OwnerEmail,
+                ["Seed:OwnerPassword"] = OwnerPassword,
+                ["Jwt:Key"] = _jwtKey,
                 // Force a dummy connection string; DbContext is replaced below.
                 ["ConnectionStrings:Default"] = "Server=(localdb)\\MSSQLLocalDB;Database=Unused;Trusted_Connection=True;",
                 ["Spa:LaunchDevServer"] = "false",

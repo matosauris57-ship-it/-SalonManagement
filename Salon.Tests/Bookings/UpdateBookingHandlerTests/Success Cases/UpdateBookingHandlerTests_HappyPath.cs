@@ -130,22 +130,19 @@ namespace Salon.Tests.Bookings.UpdateBookingHandlerTests.Success_Cases
         }
 
         [Fact]
-        public async Task Handle_ValidCommand_PassesExcludeBookingIdToRepository()
+        public async Task Handle_ValidCommand_ChecksOverlapButStillUpdates()
         {
-            // Arrange — the booking's own ID must be excluded so it does not
-            // conflict with its own current slot
             var command = BuildCommand(startHour: 14);
 
-            // Act
             await _handler.Handle(command);
 
-            // Assert
             _bookingRepo.Verify(
                 r => r.ExistsOverlappingBookingAsync(
                     It.IsAny<int>(), It.IsAny<DateTime>(),
                     It.IsAny<TimeSpan>(), It.IsAny<TimeSpan>(),
-                    5),
+                    It.IsAny<int?>()),
                 Times.Once);
+            _bookingRepo.Verify(r => r.UpdateAsync(It.IsAny<Booking>()), Times.Once);
         }
 
         [Fact]
